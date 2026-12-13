@@ -7,6 +7,10 @@ import {fromStrokes} from '../dist/album.js';
 function picture(kind,pen=3,paper=false){
   const width=210,height=210,data=new Uint8ClampedArray(width*height*4);
   if(paper)data.fill(255);
+  if(paper==='lamp')for(let i=0;i<width*height;i++){
+    const v=155+Math.round((i%width)*.2);
+    data.set([v+20,v,v-21,255],4*i);
+  }
   function point(x,y){
     x=Math.round(x);y=Math.round(y);
     for(let i=-pen;i<=pen;i++)for(let j=-pen;j<=pen;j++)
@@ -60,6 +64,12 @@ for(const role of ['house','car','sunny','balloon','fish','storm','food'])test('
 test('photographed outline goes through normal paper segmentation',()=>{
   assert.equal(memory().guess(picture('house',3,true)).role,'house');
 });
+test('under a dim lamp, local paper strokes rather than a filled silhouette reach the classifier',()=>{
+  const item=picture('house',3,'lamp');
+  assert.equal(memory().guess(item).role,'house');
+  assert.ok(item.strokes.some(v=>v===0));
+  assert.ok(item.strokes.some(v=>v===1));
+});
 test('abstain on simple marks, blank, or untrained plush cutout',()=>{
   const book=memory();
   for(const kind of ['other','circle'])assert.equal(book.guess(picture(kind)).role,null);
@@ -86,4 +96,30 @@ test('storage denial does not break play or pretend to save',()=>{
 
 test('an unconfirmed weather or balloon guess never gives a captured character wings',()=>{
   for(const role of ['sunny','storm','balloon'])assert.equal(defaultMotion(role),'walk');
+});
+test('a favourite toy keeps its own motion across launches without teaching the same ink shape',()=>{
+  let stored;
+  const storage=()=>({getItem:()=>stored,setItem:(key,value)=>{stored=value},removeItem:()=>{stored=null}});
+  const first=recognizer(storage),item=picture('other'),toy={...item,toy:true};
+  assert.equal(first.guess(toy).role,null);
+  assert.ok(first.learn(first.guess(toy),'friend','fly'));
+  const second=recognizer(storage);
+  assert.equal(second.guess({...picture('other',4),toy:true}).style,'fly');
+  assert.equal(second.guess(item).role,null);
+  assert.ok(second.learn(second.guess(item),'fish','swim'));
+  assert.equal(second.count,2);
+  assert.equal(second.guess(toy).style,'fly');
+  assert.ok(second.clear());
+  assert.equal(recognizer(storage).guess(toy).role,null);
+});
+test('model, choices and local stories share a single vocabulary',async()=>{
+  const {model}=await import('../dist/model.js');
+  const {actions}=await import('../dist/guess.js');
+  const {readFileSync}=await import('node:fs');
+  const roles=readFileSync('dist/index.html','utf8').match(/<select id="role">(.*?)<\/select>/)[1];
+  const options=Array.from(roles.matchAll(/value="([a-z]+)"/g),m=>m[1]).filter(x=>x!=='auto');
+  assert.deepEqual(options.sort(),[...model.roles].sort());
+  assert.deepEqual(Object.keys(actions).sort(),[...model.roles].sort());
+  assert.ok(['bear','cat','rabbit','flower','star','heart','tree','butterfly','plane'].every(r=>options.includes(r)));
+  assert.equal(model.layers.at(-1).bias.length,model.roles.length);
 });

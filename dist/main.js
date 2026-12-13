@@ -1,3 +1,4 @@
+import {offline} from './install.js';
 import {toyEditor} from './outline.js';
 import {drawExample} from './examples.js';
 import {splitDrawing} from './paper.js';
@@ -239,3 +240,5 @@ $('share').onclick=async()=>{
   try{await navigator.share({files:[gifFile]})}
   catch(e){if(e.name!=='AbortError')notify('Скачай GIF и отправь его из галереи.')}
 };
+
+offline();

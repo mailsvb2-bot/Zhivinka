@@ -109,9 +109,9 @@ test('voice command vocabulary is bounded and stories include the chosen cast',(
 test('every fixed UI binding points to one existing element',()=>{
   const ids=[...readFileSync('dist/index.html','utf8').matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
   assert.equal(ids.length,new Set(ids).size);
-  for(const name of ['studio','main','camera','movie','session','playbar','album','story','guess','outline']){
+  for(const name of ['studio','main','camera','movie','session','playbar','album','story','guess','outline','install','connector']){
     const js=readFileSync('dist/'+name+'.js','utf8');
-    for(const m of js.matchAll(/(?:\$|getElementById)\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);
+    for(const m of js.matchAll(/(?:\$|element|getElementById)\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);
   }
 });
 test('hide-and-seek cannot be won during the reveal',()=>{

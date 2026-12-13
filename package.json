@@ -1,0 +1,23 @@
+{
+  "name": "zhivinka",
+  "version": "8.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:engine": "node scripts/engine.mjs",
+    "build:web": "tsc -p tsconfig.json && node scripts/cache.mjs",
+    "build": "npm run build:engine && npm run build:web",
+    "test": "node --test",
+    "offline": "node scripts/offline.mjs",
+    "test:browser": "playwright test",
+    "test:server": "python3 -m unittest discover -s server/tests"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "typescript": "5.9.3"
+  }
+}

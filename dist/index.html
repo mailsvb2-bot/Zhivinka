@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#fffaf0">
 <title>Живинка — нарисуй, оживи и играй!</title>
 <meta name="description" content="Наведи камеру на рисунок или выбери фото. Твой герой начнёт прыгать, танцевать и летать.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon192.png">
 <link rel="icon" href="logo.svg">
 <link rel="preload" href="fonts/nunito.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -75,6 +77,7 @@
 <button class="big choose"><svg><use href="#photo"/></svg>Выбрать фото</button>
 </div>
 <div class="extras"><button id="createHero"><svg><use href="#pen"/></svg>Нарисовать</button><button id="openToy"><svg><use href="#bear"/></svg>Оживить игрушку</button></div>
+<button id="offline" aria-controls="offlineBox"><svg><use href="#save"/></svg><span id="offlineLabel">Играть без интернета</span></button>
 <p class="private"><svg><use href="#lock"/></svg>Фото остаются на устройстве</p>
 </section>
 <section id="result" hidden>
@@ -104,6 +107,16 @@
 </main>
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="snap" accept="image/*" capture="environment" hidden>
+<dialog id="offlineBox" class="panel" aria-labelledby="offlineTitle">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<h2 id="offlineTitle">Игра без сети</h2>
+<p id="offlineState" role="status"></p>
+<button id="install" class="big primary" hidden>Установить Живинку</button>
+<p id="installHint"></p>
+<button id="retryCache" hidden>Скачать заново</button>
+<p>Камера, рисование, игры, альбом, подсказки и сказки работают на устройстве. Для озвучки нужен установленный русский голос.</p>
+<small>Модель обучена в том числе на переработанных рисунках Quick, Draw! Dataset от Google, Inc. · CC BY 4.0<br>github.com/googlecreativelab/quickdraw-dataset<br>creativecommons.org/licenses/by/4.0/</small>
+</dialog>
 <dialog id="helpBox">
 <button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
 <h2>Как оживить рисунок?</h2>
@@ -155,10 +168,12 @@
 <section id="friends" hidden>
 <div id="castList"></div>
 <label>Имя <input id="nickname" autocomplete="off" maxlength="18" placeholder="Как зовут героя?"></label>
+<label>Кто это? <select id="heroRole"></select></label>
+<button id="rememberHero">Запомнить форму и движение</button>
 <label>Движение <select id="kind"><option value="walk">Шагает</option><option value="fly">Летает</option><option value="swim">Плавает</option><option value="drive">Едет</option></select></label>
 <div id="hats"></div>
 <button id="storeHero" class="primary big">Сохранить в альбом</button>
-<label>Добавить <select id="role"><option value="auto">Угадать</option><option value="friend">Друга</option><option value="food">Угощение</option><option value="house">Домик</option><option value="sunny">Солнце</option><option value="storm">Тучку</option><option value="balloon">Шар для полёта</option><option value="car">Машину</option><option value="fish">Рыбку</option></select></label>
+<label>Добавить <select id="role"><option value="auto">Угадать</option><option value="friend">Друга</option><option value="food">Угощение</option><option value="house">Домик</option><option value="sunny">Солнце</option><option value="storm">Тучку</option><option value="balloon">Шар для полёта</option><option value="car">Машину</option><option value="cat">Котёнка</option><option value="rabbit">Зайчика</option><option value="bear">Мишку</option><option value="fish">Рыбку</option><option value="star">Звезду</option><option value="heart">Сердце</option><option value="tree">Дерево</option><option value="flower">Цветок</option><option value="plane">Самолёт</option><option value="butterfly">Бабочку</option></select></label>
 <div class="pair"><button id="drawFriend">Дорисовать</button><button id="addFriend">Из альбома</button></div>
 <div class="pair" id="liveAdd"><button id="fromPaper">Снять рисунок</button><button id="fromFrame">Вырезать из кадра</button></div>
 <button id="clearProps">Убрать предметы</button>
@@ -198,7 +213,21 @@
 <div id="swatches"></div>
 <div class="pair"><button id="undoPen">Отменить штрих</button><button id="clearPen">Очистить</button></div>
 <button id="finishPen" class="big primary">Оживить!</button></dialog>
-<dialog id="storyBox"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Сказка на ночь</h2><p id="storyText"></p><button class="primary" id="readStory">Прочитать вслух</button><button id="nextStory">Ещё сказку</button><button class="big" id="drawStory">Дорисовать в сказку</button><p id="readHint"></p></dialog>
+<dialog id="storyBox"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Сказка на ночь</h2><p id="storyText"></p><button class="primary" id="readStory">Прочитать вслух</button><button id="nextStory">Ещё сказку</button><button class="big" id="drawStory">Дорисовать в сказку</button><button class="big" id="askAI" hidden>Сочинить с ИИ · для взрослых</button><p id="readHint"></p></dialog>
+<dialog id="assistantBox" class="panel" aria-labelledby="aiTitle">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<h2 id="aiTitle">Для взрослых</h2>
+<p>Выбранная нейросеть получит только тип героя или предмета, мир и задание. Фото, голос и имя останутся на устройстве. Перед чтением проверьте текст.</p>
+<p id="aiNote" role="status"></p>
+<div id="aiConfig" hidden>
+<label>Сервис <select id="aiProvider"></select></label>
+<label>Код доступа к Живинке <input type="password" maxlength="128" id="aiCode" autocomplete="off"></label>
+<div class="pair"><button id="aiStory">Сказка</button><button id="aiIdea">Идея рисунка</button></div>
+</div>
+<p id="aiPreview"></p>
+<button class="big primary" id="aiAccept" hidden>Показать ребёнку</button>
+<button class="big" data-dismiss>К местной сказке</button>
+</dialog>
 <dialog id="movieBox"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Твой фильм</h2><video controls playsinline id="moviePreview"></video><a id="downloadMovie" class="big primary" download>Скачать видео</a></dialog>
 <dialog id="toyBox">
 <button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>

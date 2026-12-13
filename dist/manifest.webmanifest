@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Живинка — оживи рисунок",
+  "short_name": "Живинка",
+  "description": "Рисуй, оживляй игрушки и лови звёзды без интернета.",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffaf0",
+  "theme_color": "#fffaf0",
+  "icons": [
+    {"src":"icon192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icon512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

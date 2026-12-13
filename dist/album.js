@@ -31,7 +31,7 @@ export function resizeHero(item,limit=400){
   const c=surface(width,height).getContext('2d');
   c.drawImage(sprite(item),0,0,width,height);
   return {width,height,pixels:c.getImageData(0,0,width,height).data,toy:!!item.toy,
-    style:item.style||'walk',name:item.name||'',hat:item.hat||'',tint:item.tint||''};
+    role:item.role,style:item.style||'walk',name:item.name||'',hat:item.hat||'',tint:item.tint||''};
 }
 export function joinScene(drawing,item){
   const {width:w,height:h}=drawing.photo;

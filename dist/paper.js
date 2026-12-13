@@ -234,15 +234,17 @@ export function splitDrawing(photo,rect,single=false){
   if(!found.length)return null;
   const background=original.slice(),all=new Uint8Array(w*h),items=[];
   for(const {l,t,width,height,mask} of found){
-    const pixels=new Uint8ClampedArray(width*height*4);
+    const pixels=new Uint8ClampedArray(width*height*4),strokes=new Uint8Array(width*height);
     for(let y=0;y<height;y++)for(let x=0;x<width;x++){
       const j=y*width+x,p=(t+y)*w+l+x;
       if(!mask[j])continue;
-      all[p]=1;
+      // Preserve the locally corrected stroke map for classification. White
+      // paper inside the outline still belongs to the animated sprite.
+      all[p]=1;strokes[j]=marks[p];
       pixels[j*4]=data[p*4];pixels[j*4+1]=data[p*4+1];pixels[j*4+2]=data[p*4+2];
       pixels[j*4+3]=marks[p]||mask[j+1]&&mask[j-1]&&mask[j+width]&&mask[j-width]?255:89;
     }
-    items.push({width,height,x:left+l,y:top+t,pixels});
+    items.push({width,height,x:left+l,y:top+t,pixels,strokes});
     if(single)break;
   }
   const erase=grow(all,w,h,1);

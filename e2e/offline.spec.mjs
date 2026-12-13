@@ -1,0 +1,189 @@
+import {execFileSync} from "node:child_process";
+import {existsSync} from "node:fs";
+import {test,expect} from '@playwright/test';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+async function drawHouse(page){
+  await page.locator('#createHero').click();
+  const pad=page.locator('#pad');
+  await expect(pad).toBeVisible();
+  const {x,y,width,height}=await pad.boundingBox();
+  for(const path of [
+    [[30,90],[105,24],[181,90],[30,90],[30,181],[181,181],[181,90]],
+    [[93,181],[93,131],[123,131],[123,181]]
+  ]){
+    for(const [i,[u,v]] of path.entries()){
+      await page.mouse.move(x+u*width/210,y+v*height/210,{steps:i?6:1});
+      if(!i)await page.mouse.down();
+    }
+    await page.mouse.up();
+  }
+  await page.locator('#finishPen').click();
+  await expect(page.locator('#augmented')).toBeVisible();
+  await page.locator('#moreGames').click();
+  await page.locator('[data-page=friends]').click();
+  await expect(page.locator('#heroRole')).toHaveValue('house');
+}
+async function ready(page){
+  await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:15000});
+}
+test('offline on subsequent launch, recognition, album, a local story and photo',async({page,context})=>{
+  const errors=[],cloud=[];
+  context.on('request',req=>{if(req.url().includes('/api/'))cloud.push(req.url())});
+  await page.goto('/dist/');
+  await ready(page);
+  await page.close();
+  await context.setOffline(true);
+  const reopened=await context.newPage();
+  reopened.on('pageerror',err=>errors.push(err.message));
+  await reopened.goto('/dist/index.html');
+  await ready(reopened);
+  await drawHouse(reopened);
+  await reopened.locator('#storeHero').click();
+  await expect(reopened.locator('#hubNote')).toContainText('сохранён');
+  await reopened.locator('[data-page=magic]').click();
+  await reopened.locator('#story').click();
+  await expect(reopened.locator('#storyText')).not.toBeEmpty();
+  await reopened.locator('#storyBox [data-dismiss]').click();
+  await reopened.locator('#hub [data-dismiss]').click();
+  await reopened.locator('#picture').click();
+  await expect(reopened.locator('#getSnapshot')).toHaveAttribute('href',/^(blob:|data:)/);
+  await reopened.reload();await ready(reopened);
+  await reopened.locator('#openAlbum').click();
+  await reopened.locator('#collection button').first().click();
+  await expect(reopened.locator('#augmented')).toBeVisible();
+  expect(cloud).toEqual([]);expect(errors).toEqual([]);
+});
+test('a missing offline model clears readiness and can be repaired',async({page})=>{
+  await page.goto('/dist/');await ready(page);
+  await page.evaluate(async()=>{
+    const name=(await caches.keys()).find(n=>n.startsWith('zhivinka:'));
+    await (await caches.open(name)).delete('./model.js');
+  });
+  await page.locator('#offline').click();
+  await expect(page.locator('#retryCache')).toBeVisible();
+  await page.locator('#retryCache').click();await ready(page);
+});
+test('bundled HTML boots offline, without any connections or service worker',async({page,context})=>{
+  await context.setOffline(true);
+  const errors=[],external=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url())});
+  await page.goto(pathToFileURL(resolve('Zhivinka.html')).href);
+  await ready(page);await drawHouse(page);
+  expect(errors).toEqual([]);expect(external).toEqual([]);
+  await expect(page.locator('#askAI')).toBeHidden();
+});
+test('adult chooses provider, inspects text and accepts it explicitly',async({page})=>{
+  const payloads=[];
+  await page.route('**/api/ai/**',async route=>{
+    const req=route.request();
+    if(req.url().endsWith('/providers'))return route.fulfill({json:{providers:[{id:'yandex',label:'YandexGPT'}]}});
+    payloads.push(req.postDataJSON());
+    return route.fulfill({json:{text:'Домик нашёл друга. <b>Кто это?</b>'}});
+  });
+  await page.goto('/dist/');await ready(page);await drawHouse(page);
+  await page.locator('#nickname').fill('Личное имя');
+  await page.locator('[data-page=magic]').click();await page.locator('#story').click();
+  const original=await page.locator('#storyText').textContent();
+  await page.locator('#askAI').click();await page.locator('#aiCode').fill('not-a-provider-key');
+  await page.locator('#aiStory').click();await expect(page.locator('#aiAccept')).toBeVisible();
+  expect(payloads).toEqual([{task:'story',provider:'yandex',world:'plain',role:'house'}]);
+  await expect(page.locator('#storyText')).toHaveText(original);
+  await page.locator('#aiAccept').click();await expect(page.locator('#storyText')).toContainText('<b>Кто');
+  await expect(page.locator('#aiCode')).toHaveValue('');
+});
+test('camera capture and automatic toy selection run with network disconnected',async({page,context})=>{
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.goto('/dist/camera-test.html');await ready(page);
+  await context.setOffline(true);
+  await page.evaluate(()=>window.postMessage('plush',location.origin));
+  await page.locator('#openToy').click();
+  await expect(page.locator('#fixToy')).toBeVisible({timeout:15000});
+  await page.locator('#fixToy').click();await page.locator('#autoToy').click();
+  await expect(page.locator('#toyBox')).not.toBeVisible();
+  await expect(page.locator('#castCount')).toContainText('1');
+  await page.locator('#stillMode').click();
+  await expect(page.locator('#backToAR')).toBeVisible();
+  await page.locator('#backToAR').click();
+  await expect(page.locator('#fixToy')).toBeVisible();
+  await page.locator('#picture').click();
+  await expect(page.locator('#getSnapshot')).toHaveAttribute('href',/^(blob:|data:)/);
+  expect(errors).toEqual([]);
+});
+test('camera recognises paper, keeps the cast on a blank wall and works without Wasm',async({page,context})=>{
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.addInitScript(()=>{window.WebAssembly=undefined});
+  await page.goto('/dist/camera-test.html');await ready(page);
+  await context.setOffline(true);
+  await page.evaluate(()=>window.postMessage('house',location.origin));
+  await page.locator('#open').click();
+  await expect(page.locator('#castCount')).toContainText('1',{timeout:15000});
+  await page.locator('#moreGames').click();
+  await page.locator('[data-page=friends]').click();
+  await expect(page.locator('#heroRole')).toHaveValue('house');
+  await page.locator('#hub [data-dismiss]').click();
+  await page.evaluate(()=>{
+    for(const mode of ['house','wall','upright'])window.postMessage(mode,location.origin);
+  });
+  await expect(page.locator('#augmented')).toBeVisible();
+  await page.locator('#picture').click();
+  await expect(page.locator('#getSnapshot')).toHaveAttribute('href',/^(blob:|data:)/);
+  expect(errors).toEqual([]);
+});
+test('from adult consent to real Python service and a local compatible provider',async({page})=>{
+  await page.goto('http://127.0.0.1:48269/');await ready(page);await drawHouse(page);
+  await page.locator('#nickname').fill('Личное имя');
+  await page.locator('[data-page=magic]').click();await page.locator('#story').click();
+  await page.locator('#askAI').click();await page.locator('#aiCode').fill('incorrect');
+  await page.locator('#aiStory').click();await expect(page.locator('#aiNote')).toContainText('Проверьте код');
+  await page.locator('#aiCode').fill('browser-test-only');await page.locator('#aiStory').click();
+  await expect(page.locator('#aiPreview')).toContainText('были крылья');
+  await page.locator('#aiAccept').click();
+  await expect(page.locator('#storyText')).toContainText('были крылья');
+});
+test('cold restart of a saved profile into airplane mode',async({playwright},info)=>{
+  const profile=info.outputPath('profile');
+  const launch=offline=>playwright.chromium.launchPersistentContext(profile,{
+    executablePath:process.env.CHROMIUM||undefined,offline,viewport:{width:360,height:800}
+  });
+  const first=await launch(false);
+  try{
+    const firstPage=await first.newPage();
+    await firstPage.goto('http://127.0.0.1:48268/dist/');
+    await ready(firstPage);
+  }finally{await first.close()}
+  const second=await launch(true);
+  try{
+    const restart=await second.newPage();
+    await restart.goto('http://127.0.0.1:48268/dist/index.html');
+    await ready(restart);await drawHouse(restart);
+  }finally{await second.close()}
+});
+test('the signed Android package contains the standalone game and streams a valid snapshot',async({page,context})=>{
+  const apk='android/build/Zhivinka-8-Android.apk';
+  test.skip(!existsSync(apk),'Build the Android preview first');
+  const html=execFileSync('unzip',['-p',apk,'assets/index.html'],{maxBuffer:12*1024*1024});
+  const url='https://appassets.androidplatform.net/index.html';
+  const unexpected=[];
+  page.on('request',req=>{if(/^https?:/.test(req.url())&&req.url()!==url)unexpected.push(req.url())});
+  await context.setOffline(true);
+  await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
+  await page.addInitScript(()=>{
+    window.saved={data:''};
+    window.ZhivinkaExport={
+      start(mime){window.saved.mime=mime;return true},
+      append(chunk){window.saved.data+=atob(chunk);return true},
+      finish(ok){window.saved.done=ok}
+    };
+  });
+  await page.goto(url);await ready(page);await drawHouse(page);
+  await page.locator('#hub [data-dismiss]').click();
+  await page.locator('#picture').click();await page.locator('#getSnapshot').click();
+  await page.waitForFunction(()=>window.saved.done===true);
+  expect(await page.evaluate(()=>[window.saved.mime,...Array.from(window.saved.data.slice(0,2),c=>c.charCodeAt(0))]))
+    .toEqual(['image/jpeg',255,216]);
+  expect(unexpected).toEqual([]);
+});

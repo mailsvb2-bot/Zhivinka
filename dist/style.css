@@ -420,3 +420,18 @@ li strong{display:block;color:var(--ink);font-size:1.12rem;margin-bottom:3px;-we
 .view:has(#signals button:not([hidden])) #storyReturn{bottom:59px}
 #scanPreview{width:min(100%,48dvh);aspect-ratio:1;border:2px solid #d5c6eb;border-radius:20px;margin:auto}
 #paperScan h2{max-width:76%;font-size:1.28rem}
+#offline{margin:14px auto 0;border:1px solid #dcd0f6;box-shadow:none;background:#f7f2ff;color:#6435bc;font-size:.95rem;min-height:42px;padding:8px 17px;gap:8px}
+#offline[data-ready]{border-color:#b6dfcf;color:#12654e;background:#edfcf4}
+#offline[data-ready] svg{display:none}
+#offline[data-ready]::before{content:'✓';font-weight:900}
+#offlineBox small{color:#73657a;display:block;font-size:.74rem;overflow-wrap:anywhere}
+#offlineState,#aiNote{padding:10px 12px;border-radius:16px;background:#f2ecff;color:#502298}
+#aiConfig label{display:grid;gap:5px;text-align:left;margin-bottom:12px}
+#aiConfig input,#aiConfig select{width:100%;border:2px solid #d5c6eb;border-radius:14px;padding:10px;background:white;color:var(--ink);font:inherit}
+#aiPreview{overflow-wrap:anywhere;white-space:pre-line;text-align:left}
+#assistantBox button:disabled{opacity:.52}
+#heroRole,#rememberHero{max-width:100%}
+#rememberHero{padding:8px 10px;font-size:.88rem;margin-bottom:7px}
+#guessOptions{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#guessOptions button{font-size:.88rem;padding:5px 2px}
+@media(max-width:350px){#guessOptions{grid-template-columns:repeat(2,minmax(0,1fr))}}

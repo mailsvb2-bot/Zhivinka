@@ -1,9 +1,10 @@
+import {defaultMotion} from './recognition.js';
 import {quests} from './quests.js';
 import {worlds} from './worlds.js';
 import {newScene,joinScene,shelf,sketchbook,sprite,resizeHero} from './album.js';
 import {storybook} from './story.js';
 import {senses} from './senses.js';
-import {guessing} from './guess.js';
+import {actions,guessing} from './guess.js';
 import {movie} from './movie.js';
 
 const $=id=>document.getElementById(id);
@@ -57,6 +58,7 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
     guess.refresh();
     const d=get();$('liveAdd').hidden=!!d.studio;$('castList').replaceChildren();
     d.items.forEach((s,i)=>picture($('castList'),s,()=>{current=i;characters()},current===i));
+    $('heroRole').value=actor().role||'friend';
     $('nickname').value=actor().name||'';$('kind').value=actor().style||'walk';
     for(const b of $('hats').children)b.setAttribute('aria-pressed',String((actor().hat||'')===b.dataset.hat));
     $('hubNote').textContent='';
@@ -64,8 +66,18 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
   for(const hat of ['','👑','🎩','🎀','🧢','🌸']){
     button($('hats'),hat||'Снять',()=>{actor().hat=hat;actor().tint='';characters()}).dataset.hat=hat;
   }
+  for(const [role,[name]] of Object.entries(actions))$('heroRole').add(new Option(name,role));
+  $('heroRole').onchange=()=>{
+    const s=actor();s.role=$('heroRole').value;
+    s.style=defaultMotion(s.role,true);$('kind').value=s.style;
+    s.ride=s.lift=null;
+  };
+  $('rememberHero').onclick=()=>guess.remember(actor());
   $('nickname').oninput=e=>{actor().name=e.target.value.trim().slice(0,18)};
-  $('kind').onchange=e=>{actor().style=e.target.value;hub.close();react('jump')};
+  $('kind').onchange=e=>{
+    actor().style=e.target.value;
+    $('hubNote').textContent='Закрой меню, чтобы увидеть движение. Можно запомнить свой выбор.';
+  };
   $('storeHero').onclick=async()=>{
     const d=get(),s=actor();
     try{
@@ -83,9 +95,14 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
   }
   function place(item,role){
     const d=get();if(!d)return false;
-    if(role!=='friend'&&role!=='fish'){
+    if(!['friend','fish','heart','plane','butterfly','cat','rabbit','bear'].includes(role)){
       const art=sprite(resizeHero(item));
       d.sleeping=false;
+      if(role==='star'){d.world='moon';d.weather=art;game.pick('sky')}
+      if(role==='tree'||role==='flower'){
+        d.house=art;d.world='garden';d.weather=null;
+        if(role==='flower')game.pick('wing');else group().react('come',.5,.75);
+      }
       if(role==='food'){d.snack=art;game.pick('food')}
       if(role==='house'){d.house=art;group().react('come',.5,.75)}
       if(role==='sunny'||role==='storm'){d.world=role;d.weather=art}
@@ -95,7 +112,7 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
     }
     if(d.items.length>=20){$('hubNote').textContent='В этой сцене уже 20 героев';return}
     story.placed(role);
-    current=joinScene(d,role==='fish'?{...item,style:'swim'}:item);
+    current=joinScene(d,{...item,role,style:role==='heart'?'fly':role==='friend'?(item.style||'walk'):defaultMotion(role,true)});
     $('role').value='auto';d.sleeping=false;
     hub.close();refresh();sound([659,784,1047]);return true;
   }
