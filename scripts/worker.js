@@ -2,7 +2,7 @@
 // both the previous cache and running tabs intact.
 const root=self.registration.scope,prefix='zhivinka:'+root+':',key=prefix+revision;
 const assets=new Map(Object.entries(files).map(([name,hash])=>[new URL(name,root).href,hash]));
-const checked=url=>new Request(url,{integrity:'sha256-'+assets.get(url),cache:'no-store',redirect:'error',credentials:'omit'});
+const checked=url=>new Request(url,{integrity:'sha256-'+assets.get(url),cache:'no-store',redirect:'error',credentials:'same-origin'});
 async function populate(){
   const cache=await caches.open(key);
   await cache.addAll(Array.from(assets.keys(),checked));
