@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fffaf0">
+<title>Живинка — нарисуй, оживи и играй!</title>
+<meta name="description" content="Наведи камеру на рисунок или выбери фото. Твой герой начнёт прыгать, танцевать и летать.">
+<link rel="icon" href="logo.svg">
+<link rel="preload" href="fonts/nunito.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+<defs>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M3 21l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16ZM14 6l4 4M4 16l4 4"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M5 6.7h1.8l1.5-2.6c.4-.6.7-.7 1.3-.7h4.8c.7 0 1 .1 1.3.7l1.5 2.6H19c2 0 3 1 3 3v7.5q0 3-3 3H5q-3 0-3-3V9.7q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="photo" viewBox="0 0 24 24"><rect x="2.7" y="3" width="18.6" height="18" rx="4"/><circle cx="8.5" cy="9" r="1.7"/><path d="m3.3 17.5 3.2-3.1q1.5-1.6 3.1 0l1.6 1.5 4.7-5q1.5-1.5 3.1.1l2.2 2.4"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M10.9 4.6 6.5 8H4q-2 0-2 2v4q0 2 2 2h2.5l4.4 3.4q1.6.9 1.6-1V5.6q0-1.9-1.6-1M16 8.5q3 3.5 0 7M19 5q6 7 0 14"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M10.9 4.6 6.5 8H4q-2 0-2 2v4q0 2 2 2h2.5l4.4 3.4q1.6.9 1.6-1V5.6q0-1.9-1.6-1M16 9l6 6M22 9l-6 6"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 1 1 4.3 2.6q-1.6.8-1.6 2.2M12 17v.1"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="4.7" y="10.1" width="14.6" height="11" rx="3"/><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10M12 15v1.5"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></symbol>
+<symbol id="play" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5q0-2 2-1l12 7q1.5 1 0 2l-12 7q-2 1-2-1Z"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v2q0 3 3 3h12q3 0 3-3v-2"/></symbol>
+<symbol id="retry" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.5 7"/></symbol>
+<symbol id="crop" viewBox="0 0 24 24"><path d="M6 2v15q0 1 1 1h15M2 6h15q1 0 1 1v15"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M9 17v2M15 17v2M3 21h18"/></symbol>
+<symbol id="dance" viewBox="0 0 24 24"><path d="M8 17V6L20 3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/></symbol>
+<symbol id="fly" viewBox="0 0 24 24"><path d="m2 10 20-7-7 19-4-9Z M11 13 22 3"/></symbol>
+<symbol id="turn" viewBox="0 0 24 24"><path d="M3 8a9 9 0 0 1 16-2l2 3M21 5v4h-5M21 16a9 9 0 0 1-16 2l-2-3M3 19v-4h5"/><circle cx="12" cy="12" r="2"/></symbol>
+<symbol id="bear" viewBox="0 0 24 24"><path d="M5 10a3.7 3.7 0 1 1 5-5 11 11 0 0 1 4 0 3.7 3.7 0 1 1 5 5c4 7-1 11-7 11s-11-4-7-11Z"/><path d="M9 11v1m6-1v1m-4 3h2l-1 1Z"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M6 4h12v5c0 8-12 8-12 0Zm0 1H2c0 6 3 6 4 6m12-6h4c0 6-3 6-4 6m-6 4v5m-4 0h8"/></symbol>
+</defs>
+</svg>
+<div class="decor" aria-hidden="true">
+<img src="art/cloud.webp" class="cloud"><img src="art/heart.webp" class="heart">
+<img src="art/plane.webp" class="plane">
+<svg class="flight" viewBox="0 0 260 195" fill="none"><path d="M249 7Q195 93 131 82C69 71 114 10 140 51C178 110 61 199 7 145" stroke="#9971ed" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="8 12"/></svg>
+<img src="art/star.webp" class="star"><img src="art/spring.webp" class="spring">
+<div class="pencils"><img src="art/pencil-violet.webp"><img src="art/pencil-red.webp"><img src="art/pencil-yellow.webp"></div>
+<img src="art/bloom.webp" class="flower">
+<svg class="twinkle tw1" viewBox="0 0 48 52"><path d="M24 1Q25 23 46 24Q26 26 24 50Q20 27 1 24Q22 21 24 1Z"/></svg>
+<svg class="twinkle tw2" viewBox="0 0 48 52"><path d="M24 1Q25 23 46 24Q26 26 24 50Q20 27 1 24Q22 21 24 1Z"/></svg>
+<span class="dot one"></span><span class="dot two"></span><span class="dot three"></span><span class="dot four"></span>
+</div>
+<header>
+<div class="brand"><img src="logo.svg" alt="">Живинка</div>
+<div class="tools">
+<button id="openAlbum" class="tool" aria-label="Мой альбом" title="Мой альбом"><svg><use href="#photo"/></svg>Альбом</button>
+<button id="audio" class="round tool" aria-label="Выключить звук" title="Выключить звук"><svg><use href="#sound"/></svg></button>
+<button id="guide" class="tool" aria-label="Как это работает?"><svg><use href="#help"/></svg>Как это работает?</button>
+</div>
+</header>
+<main>
+<section id="home">
+<div class="heading"><h1>Оживи <span>рисунок!<svg aria-hidden="true" viewBox="0 0 298 18" preserveAspectRatio="none"><path d="M5 14Q131 -5 294 11" fill="none" stroke="#ffcd33" stroke-width="7" stroke-linecap="round"/></svg></span></h1>
+<svg class="rays" viewBox="0 0 52 64" aria-hidden="true"><path d="M43 23 33 4M27 36 6 23M23 53 5 55"/></svg>
+</div>
+<p class="subtitle">Оживи рисунок или игрушку и лови звёзды вместе с героем</p>
+<div class="demo">
+<div class="paper">
+<div class="tape left"></div><div class="tape right"></div>
+<canvas id="example" width="1360" height="748" role="button" tabindex="0" aria-label="Поиграть с котёнком"></canvas>
+<button class="tryTable" id="sampleAR"><svg><use href="#play"/></svg>Пример AR</button>
+<button class="round pause" id="demoPause" aria-label="Остановить пример"><svg><use href="#pause"/></svg></button>
+</div>
+</div>
+<nav id="dots" aria-label="Примеры оживших рисунков">
+<button aria-label="Котёнок" aria-pressed="true"></button><button aria-label="Динозаврик" aria-pressed="false"></button><button aria-label="Ракета" aria-pressed="false"></button>
+</nav>
+<div class="actions">
+<button class="primary big" id="open"><svg><use href="#camera"/></svg>Оживить на столе</button>
+<button class="big choose"><svg><use href="#photo"/></svg>Выбрать фото</button>
+</div>
+<div class="extras"><button id="createHero"><svg><use href="#pen"/></svg>Нарисовать</button><button id="openToy"><svg><use href="#bear"/></svg>Оживить игрушку</button></div>
+<p class="private"><svg><use href="#lock"/></svg>Фото остаются на устройстве</p>
+</section>
+<section id="result" hidden>
+<div class="photoMode" role="group" aria-label="Режим">
+<button id="backToAR"><svg><use href="#camera"/></svg>На столе</button>
+<span aria-current="true">На фото</span>
+</div>
+<p class="subtitle" id="photoHint">Коснись героя дважды, чтобы его спрятать</p>
+<div class="theatre">
+<canvas id="scene" role="button" tabindex="0" aria-label="Подбросить героя или коснуться дважды, чтобы спрятать"></canvas>
+<button class="restore" id="restorePhoto" hidden>Вернуть</button>
+<button class="round pause" id="scenePause" aria-label="Приостановить"><svg><use href="#pause"/></svg></button>
+<button class="tool edit" id="edit"><svg><use href="#crop"/></svg>Выделить</button>
+</div>
+<button id="playOffline" class="primary">Играть без камеры</button><button id="photoToy"><svg><use href="#bear"/></svg><span>Выделить игрушку</span></button>
+<button id="allObjects" hidden>Оживить все рисунки</button>
+<nav id="moves" aria-label="Движения">
+<button aria-pressed="true"><svg><use href="#jump"/></svg>Прыжки</button>
+<button aria-pressed="false"><svg><use href="#dance"/></svg>Танец</button>
+<button aria-pressed="false"><svg><use href="#fly"/></svg>Полёт</button>
+</nav>
+<div class="actions">
+<button id="new" class="big"><svg><use href="#retry"/></svg>Ещё рисунок</button>
+<button id="saveGif" class="big primary"><svg><use href="#save"/></svg>Сохранить GIF</button>
+</div>
+</section>
+</main>
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="snap" accept="image/*" capture="environment" hidden>
+<dialog id="helpBox">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<h2>Как оживить рисунок?</h2>
+<ol>
+<li><strong>Нарисуй героев</strong>Возьми белый лист и яркие карандаши. Оставь просветы между рисунками, чтобы они двигались по отдельности.</li>
+<li><strong>Покажи его камере</strong>Помести рисунки в кадр и подержи телефон ровно. Когда герои оживут, можно направить камеру в другую сторону.</li>
+<li><strong>Для мягкой игрушки</strong>Нажми «Оживить игрушку». Покажи её целиком на однотонном фоне. В окне выделения нажми «Автоматически». Если силуэт не нашёлся, коснись игрушки или обведи её и нажми «Оживить!».</li>
+<li><strong>Поймай 10 целей</strong>Подними телефон к стене, чтобы ловить звёзды и лопать шарики. Направь на стол, чтобы ловить мячи. Веди героя пальцем или коснись цели. Поймать её должен герой.</li>
+<li><strong>Выбери игру</strong>«Авто» учитывает наклон, если он доступен. Для запроса доступа нажми «Авто». Можно выбрать «Небо», «Мячи» или выключить игру.</li>
+<li><strong>Играй вместе с героем</strong>Коснись героя, чтобы он прыгнул. В режиме «На столе» коснись фона, чтобы позвать всех. Нажми «Снимок», чтобы сохранить кадр, или «На фото», чтобы сделать GIF.</li>
+<li><strong>Игры и друзья</strong>Нажми «Игры ✦», выбери мир или открой «Герои». Дай герою имя, выбери движение, сохрани в альбом или дорисуй друга. Выбери «Угадать», чтобы добавить рисунок с бумаги или с экрана. В «Магии» можно дорисовать продолжение сказки и снять свой фильм.</li>
+<li><strong>Прятки</strong>Двойное касание героя прячет его. Двойное касание пустого места возвращает всех. Это работает в обоих режимах.</li>
+</ol>
+<button class="big primary tryTable">Попробовать без камеры</button><button class="big" data-dismiss>Понятно!</button>
+</dialog>
+<dialog id="cameraBox" class="full">
+<div class="camBar"><button class="round" data-dismiss aria-label="Закрыть камеру"><svg><use href="#close"/></svg></button><div id="camMode" role="group" aria-label="Режим камеры">
+<button id="liveMode" aria-pressed="true">На столе</button><button id="stillMode" aria-pressed="false">На фото</button>
+</div><button class="round" id="switch" aria-label="Сменить камеру"><svg><use href="#turn"/></svg></button></div>
+<div class="view"><video id="video" muted autoplay playsinline></video><canvas id="augmented" aria-label="Коснись экрана, чтобы позвать героя" hidden></canvas>
+<button id="storyReturn" hidden>Как дальше? ✦</button><div id="signals"><button hidden id="finishMovie">■ Стоп</button><button hidden id="stopSound">Микр. выкл.</button></div>
+<span id="exampleLabel" hidden>Пример без камеры</span>
+<div id="score" hidden><svg><use href="#trophy"/></svg><span id="points">0 / 10</span></div>
+<div id="castInfo" hidden><span id="castCount"></span><button class="restore" id="fixToy" hidden>Обвести</button><button class="restore" id="restoreAR" hidden>Вернуть</button></div><div id="frame"><i></i><i></i><i></i><i></i></div></div>
+<div id="captureKind" class="strip" role="group" aria-label="Что оживить">
+<button id="paperMode" aria-pressed="true"><svg><use href="#photo"/></svg>Рисунок</button>
+<button id="toyMode" aria-pressed="false"><svg><use href="#bear"/></svg>Игрушка</button>
+</div>
+<div id="gameBar" class="strip" role="group" aria-label="Игра" hidden>
+<button data-game="auto" aria-pressed="true">Авто</button>
+<button data-game="sky" aria-pressed="false"><img src="art/star.webp" alt="">Небо</button>
+<button data-game="ball" aria-pressed="false"><i></i>Мячи</button>
+<button id="moreGames" aria-haspopup="dialog">Игры ✦</button>
+</div>
+<p id="status" role="status">Включаем камеру…</p>
+<div class="camBar bottom" id="scanControls"><button class="round choose" aria-label="Выбрать фото"><svg><use href="#photo"/></svg></button><button id="capture" aria-label="Снять сейчас" disabled></button><span></span></div>
+<div class="camBar bottom" id="arControls" hidden>
+<button id="again" class="round" aria-label="Снять заново" title="Снять заново"><svg><use href="#crop"/></svg><span>Заново</span></button>
+<button id="walkPause" class="round" aria-label="Пауза" title="Пауза"><svg><use href="#pause"/></svg><span>Пауза</span></button>
+<button id="picture" class="round" aria-label="Снимок" title="Сфотографировать героев"><svg><use href="#camera"/></svg><span>Снимок</span></button>
+<button id="replay" class="round" aria-label="Повторить выход с листа" title="Повторить выход с листа"><svg><use href="#retry"/></svg><span>Повтор</span></button>
+</div>
+</dialog>
+<dialog id="hub" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<h2>Моя игра</h2>
+<nav id="tabs"><button data-page="games">Игры</button><button data-page="places">Миры</button><button data-page="friends">Герои</button><button data-page="magic">Магия</button></nav>
+<section id="games"><div id="quests" class="tiles"></div></section>
+<section id="places" hidden><div id="worlds" class="tiles"></div></section>
+<section id="friends" hidden>
+<div id="castList"></div>
+<label>Имя <input id="nickname" autocomplete="off" maxlength="18" placeholder="Как зовут героя?"></label>
+<label>Движение <select id="kind"><option value="walk">Шагает</option><option value="fly">Летает</option><option value="swim">Плавает</option><option value="drive">Едет</option></select></label>
+<div id="hats"></div>
+<button id="storeHero" class="primary big">Сохранить в альбом</button>
+<label>Добавить <select id="role"><option value="auto">Угадать</option><option value="friend">Друга</option><option value="food">Угощение</option><option value="house">Домик</option><option value="sunny">Солнце</option><option value="storm">Тучку</option><option value="balloon">Шар для полёта</option><option value="car">Машину</option><option value="fish">Рыбку</option></select></label>
+<div class="pair"><button id="drawFriend">Дорисовать</button><button id="addFriend">Из альбома</button></div>
+<div class="pair" id="liveAdd"><button id="fromPaper">Снять рисунок</button><button id="fromFrame">Вырезать из кадра</button></div>
+<button id="clearProps">Убрать предметы</button>
+<p>В режиме «Угадать» нарисуй предмет или выбери его из альбома. Проверь догадку и нажми на действие. Для игрушки выбери роль сам.</p>
+<p>В альбом на этом устройстве попадёт только выбранная фигурка с именем и нарядом.</p>
+<button id="forgetShapes" hidden></button>
+</section>
+<section id="magic" hidden>
+<div class="pair"><button id="story">Сказка</button><button id="record">Записать видео</button></div>
+<button id="voiceMovie" class="big">Снять с голосом</button>
+<p>«Записать видео» снимает без звука. «Снять с голосом» запишет и звуки вокруг. До 20 секунд. Фон камеры будет виден в ролике.</p>
+<div id="commands" class="tiles"></div>
+<button class="big" id="watch">Движение и темнота</button>
+<p>С камерой герой следует за движением в кадре и засыпает в темноте. Наклони телефон вбок, чтобы позвать их к краю, или встряхни, чтобы они разбежались.</p>
+<div class="pair"><button id="clap">Хлопок и ветер</button><button id="talk">Скажи команду</button></div>
+<p>С разрешения взрослого. Команды работают при наличии локального русского распознавания. Нажми красную кнопку для отключения микрофона.</p>
+</section>
+<p id="hubNote" role="status"></p></dialog>
+<dialog id="paperScan" class="panel" aria-labelledby="scanTitle">
+<button class="round corner" data-dismiss aria-label="Отменить съёмку"><svg><use href="#close"/></svg></button>
+<h2 id="scanTitle">Новый рисунок</h2>
+<canvas id="scanPreview" width="420" height="420" aria-label="Предпросмотр рисунка"></canvas>
+<p id="scanHint" role="status"></p><button class="big primary" id="usePaper">Добавить в игру</button>
+</dialog>
+<dialog id="guess" class="panel" aria-labelledby="guessTitle">
+<button class="round corner" data-dismiss aria-label="Отменить добавление"><svg><use href="#close"/></svg></button>
+<h2 id="guessTitle">Что получилось?</h2>
+<div id="guessArt"></div>
+<div class="tiles" id="guessOptions" role="group" aria-label="Выбери роль"></div>
+<p id="guessHint" aria-live="polite"></p>
+<label id="learnChoice"><input type="checkbox" id="learnShape">Запомнить форму на этом устройстве</label>
+<button class="big primary" id="acceptGuess"></button>
+</dialog>
+<dialog id="album" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Мой альбом</h2><p id="albumNote"></p><div id="collection"></div></dialog>
+<dialog id="sketch" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Мой рисунок</h2><p id="penHelp"></p>
+<canvas id="pad" width="600" height="600" aria-label="Поле для рисования"></canvas>
+<div id="swatches"></div>
+<div class="pair"><button id="undoPen">Отменить штрих</button><button id="clearPen">Очистить</button></div>
+<button id="finishPen" class="big primary">Оживить!</button></dialog>
+<dialog id="storyBox"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Сказка на ночь</h2><p id="storyText"></p><button class="primary" id="readStory">Прочитать вслух</button><button id="nextStory">Ещё сказку</button><button class="big" id="drawStory">Дорисовать в сказку</button><p id="readHint"></p></dialog>
+<dialog id="movieBox"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Твой фильм</h2><video controls playsinline id="moviePreview"></video><a id="downloadMovie" class="big primary" download>Скачать видео</a></dialog>
+<dialog id="toyBox">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<h2>Выдели силуэт</h2>
+<p id="toyHint" role="status"></p>
+<canvas id="traceToy" aria-label="Коснись игрушки или обведи её пальцем"></canvas>
+<div class="actions"><button id="autoToy">Автоматически</button><button id="useToy" class="primary">Оживить!</button></div>
+</dialog>
+<dialog id="postcard">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<h2>Снимок готов!</h2>
+<img id="snapshot" alt="Снимок с ожившими героями">
+<p>Можно удерживать фото пальцем, чтобы сохранить его.</p>
+<a id="getSnapshot" class="big primary" download="zhivinka.jpg"><svg><use href="#save"/></svg>Скачать фото</a>
+<button id="shareSnapshot" hidden class="big">Поделиться</button>
+</dialog>
+<dialog id="noCam">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<h2>Камера недоступна</h2><p id="cameraError"></p><button class="big primary" hidden id="useOffline">Играть без камеры</button><button class="big tryTable">Пример без камеры</button>
+<button class="big primary" id="native"><svg><use href="#camera"/></svg>Сделать снимок</button>
+<button class="big choose"><svg><use href="#photo"/></svg>Выбрать фото</button>
+</dialog>
+<dialog id="cropBox">
+<h2>Выдели героя</h2><p id="cropHint">Передвинь углы рамки. Оставь вокруг героя немного бумаги.</p>
+<button id="cropToy"><svg><use href="#bear"/></svg>Это игрушка</button>
+<canvas id="selection" aria-label="Область рисунка, перетащи углы рамки"></canvas>
+<div class="actions"><button data-dismiss>Отмена</button><button id="apply" class="primary">Оживить!</button></div>
+</dialog>
+<dialog id="busy"><img src="logo.svg" alt=""><strong id="message" role="status">Оживляем рисунок…</strong><button id="cancel" hidden>Отмена</button></dialog>
+<dialog id="saved">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<h2>Мультик готов!</h2>
+<img id="gif" alt="Рисунок в движении">
+<a id="download" class="big primary" download="zhivinka.gif"><svg><use href="#save"/></svg>Скачать GIF</a>
+<button id="share" class="big" hidden>Поделиться</button>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="main.js"></script>
+</body></html>
