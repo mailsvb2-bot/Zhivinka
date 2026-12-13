@@ -1,0 +1,5 @@
+dist/phone.html
+dist/camera-test.html
+dist/fixture.js
+__pycache__/
+*.pyc
