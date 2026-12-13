@@ -19,3 +19,7 @@ android/build/
 *.jks
 *.keystore
 *.apk
+ios/Zhivinka.xcodeproj/
+ios/Game/index.html
+ios/Game/Assets.xcassets/
+ios/DerivedData/

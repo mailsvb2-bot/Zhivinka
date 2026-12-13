@@ -9,7 +9,7 @@ for(const [size,width,height] of [['phone',390,844],['tablet',1180,820]]){
       viewport:{width,height},hasTouch:true,isMobile:browserName!=='firefox'
     });
     try{
-      const errors=[];
+      const errors=[];context.on('weberror',issue=>console.error(issue.error()));
       context.on('page',p=>p.on('pageerror',err=>errors.push(err.message)));
       const online=await context.newPage();
       await online.goto(site);
