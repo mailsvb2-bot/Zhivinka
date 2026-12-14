@@ -9,7 +9,11 @@ final class OfflineTests: XCTestCase {
         XCTAssertTrue(web.waitForExistence(timeout: 25))
         let draw = web.buttons["Нарисовать"].firstMatch
         XCTAssertTrue(draw.waitForExistence(timeout: 35))
-        if !draw.isHittable { web.swipeUp() }
+        if !draw.isHittable || draw.frame.maxY > web.frame.maxY - 64 { web.swipeUp() }
+        // The bundled app sets this label only after model and input setup.
+        let ready = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Готово без интернета")).firstMatch
+        XCTAssertTrue(ready.waitForExistence(timeout: 20))
+        XCTAssertTrue(draw.isHittable)
         draw.tap()
         let finish = web.buttons["Оживить!"].firstMatch
         XCTAssertTrue(finish.waitForExistence(timeout: 10))

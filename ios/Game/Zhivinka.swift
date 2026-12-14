@@ -17,6 +17,7 @@ struct Game: UIViewControllerRepresentable {
 final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private let start = Bundle.main.url(forResource: "index", withExtension: "html")!
     private var downloads: [ObjectIdentifier: URL] = [:]
+    private let loading = UIActivityIndicatorView(style: .large)
 
     override func loadView() {
         let config = WKWebViewConfiguration()
@@ -29,11 +30,51 @@ final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate
         game.scrollView.contentInsetAdjustmentBehavior = .never
         game.allowsBackForwardNavigationGestures = false
         view = game
-        game.loadFileURL(start, allowingReadAccessTo: start)
+        loading.translatesAutoresizingMaskIntoConstraints = false
+        game.addSubview(loading)
+        NSLayoutConstraint.activate([
+            loading.centerXAnchor.constraint(equalTo: game.centerXAnchor),
+            loading.centerYAnchor.constraint(equalTo: game.centerYAnchor)
+        ])
+        loadGame(in: game)
+    }
+
+    private func loadGame(in webView: WKWebView) {
+        // WebKit can paint the controls while the embedded game is still being
+        // parsed. Do not expose a tappable sketchbook before its handlers exist.
+        webView.isUserInteractionEnabled = false
+        webView.accessibilityElementsHidden = true
+        loading.startAnimating()
+        webView.loadFileURL(start, allowingReadAccessTo: start)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView.url?.standardizedFileURL == start.standardizedFileURL else { return }
+        loading.stopAnimating()
+        webView.accessibilityElementsHidden = false
+        webView.isUserInteractionEnabled = true
+    }
+
+    private func offerReload(_ webView: WKWebView, error: Error) {
+        guard loading.isAnimating, (error as NSError).code != NSURLErrorCancelled else { return }
+        loading.stopAnimating()
+        let dialog = UIAlertController(title: "Не удалось открыть игру", message: nil, preferredStyle: .alert)
+        dialog.addAction(UIAlertAction(title: "Попробовать снова", style: .default) { [weak self, weak webView] _ in
+            if let webView { self?.loadGame(in: webView) }
+        })
+        present(dialog, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        offerReload(webView, error: error)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        offerReload(webView, error: error)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.loadFileURL(start, allowingReadAccessTo: start)
+        loadGame(in: webView)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
