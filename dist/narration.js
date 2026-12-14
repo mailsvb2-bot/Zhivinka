@@ -1,0 +1,133 @@
+// Independent IMA streams, 16 kHz, mono. Web Audio supplies PCM even on
+// WebViews with no media codec, Russian language pack or speech service.
+const steps = [
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
+    130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
+    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871,
+    5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
+    22385, 24623, 27086, 29794, 32767
+];
+const adjust = [-1, -1, -1, -1, 2, 4, 6, 8];
+export function decodeVoice(bytes) {
+    let index = 0, level = 0;
+    const pcm = new Float32Array(bytes.length * 2);
+    for (let i = 0; i < pcm.length; i++) {
+        const n = i & 1 ? bytes[i >> 1] & 15 : bytes[i >> 1] >> 4;
+        const step = steps[index];
+        const d = (step >> 3) + (n & 4 ? step : 0) + (n & 2 ? step >> 1 : 0) + (n & 1 ? step >> 2 : 0);
+        level = Math.min(32767, Math.max(-32768, level + (n & 8 ? -d : d)));
+        index = Math.min(88, Math.max(0, index + adjust[n & 7]));
+        pcm[i] = level / 32768;
+    }
+    return pcm;
+}
+// The single-file build replaces this initializer with the same checked clips.
+const embedded = null;
+async function loadClip(key, signal) {
+    if (!/^[a-z0-9-]+$/.test(key))
+        throw Error('clip id');
+    if (embedded)
+        return decodeVoice(Uint8Array.from(atob(embedded[key]), ch => ch.charCodeAt(0)));
+    const response = await fetch('voice/' + key + '.ima', { signal, credentials: 'same-origin', redirect: 'error' });
+    if (!response.ok || response.headers.get('Content-Type')?.includes('text/html'))
+        throw Error('clip missing');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length < 4000 || bytes.length > 512000)
+        throw Error('clip size');
+    return decodeVoice(bytes);
+}
+export function narrator(report) {
+    let context, source, buffer;
+    let request, offset = 0, started = 0, tick = 0;
+    function detach() {
+        window.clearInterval(tick);
+        if (source) {
+            source.onended = null;
+            source.stop();
+            source.disconnect();
+            source = undefined;
+        }
+    }
+    function stop() {
+        request?.abort();
+        request = undefined;
+        detach();
+        offset = 0;
+        buffer = undefined;
+        report('idle', 0);
+    }
+    function pause() {
+        if (!context || !source || !buffer)
+            return;
+        offset = Math.min(buffer.duration, context.currentTime - started);
+        detach();
+        report('paused', offset / buffer.duration);
+    }
+    async function play(keys) {
+        if (source) {
+            pause();
+            return;
+        }
+        request?.abort();
+        const current = request = new AbortController();
+        report('loading', 0);
+        // A disconnected audio device can leave resume() pending indefinitely.
+        const expiry = window.setTimeout(() => {
+            if (request !== current)
+                return;
+            stop();
+            report('error', 0);
+            if (context?.state === 'suspended') {
+                void context.close().catch(() => { });
+                context = undefined;
+            }
+        }, 9000);
+        try {
+            // Unlock synchronously in the original tap, before any fetch.
+            context ??= new AudioContext();
+            const ctx = context;
+            const ready = ctx.resume();
+            const [clips] = await Promise.all([
+                buffer ? Promise.resolve([]) : Promise.all(keys.map(id => loadClip(id, current.signal))), ready
+            ]);
+            if (request !== current)
+                return;
+            if (!buffer) {
+                buffer = ctx.createBuffer(1, clips.reduce((n, clip) => n + clip.length, 0), 16000);
+                let cursor = 0;
+                for (const clip of clips) {
+                    buffer.copyToChannel(clip, 0, cursor);
+                    cursor += clip.length;
+                }
+            }
+            const node = source = ctx.createBufferSource();
+            node.buffer = buffer;
+            node.connect(ctx.destination);
+            node.onended = () => {
+                if (node !== source)
+                    return;
+                detach();
+                offset = 0;
+                report('ended', 1);
+            };
+            if (offset >= buffer.duration)
+                offset = 0;
+            started = ctx.currentTime - offset;
+            node.start(0, offset);
+            const duration = buffer.duration;
+            const update = () => report('playing', Math.min(1, (ctx.currentTime - started) / duration));
+            update();
+            tick = window.setInterval(update, 200);
+        }
+        catch {
+            if (request === current) {
+                stop();
+                report('error', 0);
+            }
+        }
+        finally {
+            window.clearTimeout(expiry);
+        }
+    }
+    return { play, pause, stop };
+}

@@ -28,8 +28,8 @@ package=app.zhivinka.offline.preview
 if [[ -z "${ZHIVINKA_KEYSTORE:-}" ]]; then
   # The first preview has a different ephemeral signing key. Keep it and its
   # private album installed when a family tries this offline preview.
-  package=app.zhivinka.offline.preview.local
-  sed 's/android:label="Живинка"/android:label="Живинка офлайн"/' "$manifest" > "$work/AndroidManifest.xml"
+  package=app.zhivinka.offline.preview.tales
+  sed 's/android:label="Живинка"/android:label="Живинка · Сказки"/' "$manifest" > "$work/AndroidManifest.xml"
   manifest="$work/AndroidManifest.xml"
 fi
 "$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$manifest" --rename-manifest-package "$package" \
@@ -50,7 +50,7 @@ if [[ -z "${ZHIVINKA_KEYSTORE:-}" ]]; then
   keytool -genkeypair -keystore "$ZHIVINKA_KEYSTORE" -alias preview -storepass:env ZHIVINKA_KEYPASS \
     -keypass:env ZHIVINKA_KEYPASS -dname "CN=Zhivinka Offline Preview" -keyalg RSA -keysize 3072 -validity 3650
 fi
-apk="$OUT/Zhivinka-8-Android.apk"
+apk="$OUT/Zhivinka-9-Android.apk"
 "$TOOLS/apksigner" sign --ks "$ZHIVINKA_KEYSTORE" --ks-pass env:ZHIVINKA_KEYPASS --out "$apk" "$work/aligned.apk"
 "$TOOLS/apksigner" verify --verbose "$apk"
 "$TOOLS/zipalign" -c 4 "$apk"

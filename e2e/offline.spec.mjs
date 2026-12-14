@@ -1,3 +1,4 @@
+import {inspectVoice} from '../compatibility/audio.mjs';
 import {execFileSync} from "node:child_process";
 import {existsSync} from "node:fs";
 import {test,expect} from '@playwright/test';
@@ -248,7 +249,7 @@ test('cold restart of a saved profile into airplane mode',async({playwright},inf
   }finally{await second.close()}
 });
 test('the signed Android package contains the standalone game and streams a valid snapshot',async({page,context})=>{
-  const apk='android/build/Zhivinka-8-Android.apk';
+  const apk='android/build/Zhivinka-9-Android.apk';
   test.skip(!existsSync(apk),'Build the Android preview first');
   const html=execFileSync('unzip',['-p',apk,'assets/index.html'],{maxBuffer:12*1024*1024});
   const url='https://appassets.androidplatform.net/index.html';
@@ -264,7 +265,7 @@ test('the signed Android package contains the standalone game and streams a vali
       finish(ok){window.saved.done=ok}
     };
   });
-  await page.goto(url);await ready(page);await drawHouse(page);
+  await page.goto(url);await ready(page);await inspectVoice(page);await drawHouse(page);
   await page.locator('#hub [data-dismiss]').click();
   await page.locator('#picture').click();await page.locator('#getSnapshot').click();
   await page.waitForFunction(()=>window.saved.done===true);

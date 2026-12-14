@@ -20,7 +20,31 @@ function picture(parent,item,click,selected){
 export function studio({extract,get,group,refresh,start,game,notice,sound}){
   const hub=$('hub'),pad=sketchbook(),album=$('album'),rows=$('collection');
   const capture=movie($('augmented'),notice);
-  const story=storybook(actor,get,()=>draw(true));
+  function visit({id,world}){
+    const c=document.createElement('canvas'),ctx=c.getContext('2d');
+    const image=$('books').querySelector('[data-book="'+id+'"] img');
+    const ready=image?.naturalWidth>0;
+    c.width=240;c.height=ready?Math.round(240*image.naturalHeight/image.naturalWidth):240;
+    if(ready)ctx.drawImage(image,0,0,c.width,c.height);
+    else{
+      // First tap during image loading still starts a playable companion.
+      ctx.fillStyle='#ffbb2a';ctx.beginPath();
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5-Math.PI/2,r=i%2?54:118;
+        ctx.lineTo(120+r*Math.cos(a),120+r*Math.sin(a));
+      }
+      ctx.fill();ctx.fillStyle='#3d244c';
+      for(const x of [100,140])ctx.fillRect(x,104,10,18);
+    }
+    const role=({rocket:'plane',cloud:'storm',sun:'sunny'})[id]||id;
+    const hero={width:c.width,height:c.height,pixels:ctx.getImageData(0,0,c.width,c.height).data,role,style:'fly'};
+    start({...newScene(hero),world});
+  }
+  const story=storybook(actor,get,()=>draw(true),visit);
+  $('homeWorlds').onclick=()=>{
+    visit({id:'rocket',world:'space'});
+    hub.showModal();chooseTab('places');
+  };
   const guess=guessing(place,notice);
   $('guess').addEventListener('close',()=>story.cancel());
   let current=0,token=0,tab='games',adding=false;

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.zhivinka.offline.preview" android:versionCode="800" android:versionName="8.0-preview">
+    package="app.zhivinka.offline.preview" android:versionCode="900" android:versionName="9.0-preview">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>

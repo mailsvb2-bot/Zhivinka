@@ -72,6 +72,10 @@
 <nav id="dots" aria-label="Примеры оживших рисунков">
 <button aria-label="Котёнок" aria-pressed="true"></button><button aria-label="Динозаврик" aria-pressed="false"></button><button aria-label="Ракета" aria-pressed="false"></button>
 </nav>
+<div class="discover">
+<button id="homeStory" aria-label="Сказки"><svg aria-hidden="true" viewBox="0 0 58 54"><path fill="#985335" d="M3 16Q17 12 29 20Q42 12 55 16V47Q42 43 29 51Q16 43 3 47Z"/><path fill="#fffdf3" d="M6 12Q18 10 29 18Q41 10 52 12V42Q40 41 29 47Q18 41 6 42Z"/><path d="M29 19V46M11 24L21 26M11 31L21 33M37 26L47 24M37 33L47 31"/><path fill="#ffd447" d="M29 1L32 7 39 8 34 13 35 20 29 17 23 20 24 13 19 8 26 7Z"/></svg>Сказки</button>
+<button id="homeWorlds" aria-label="Миры"><svg aria-hidden="true" viewBox="0 0 58 54"><circle cx="29" cy="27" r="19" fill="#70dfe4"/><path fill="#8bbafc" d="M12 19Q20 21 24 16T42 14Q33 18 35 23T10 29Z"/><path fill="#fcda6d" d="M10 28C-10 45 38 25 46 18C65 13 53 24 33 33C11 43 -5 43 10 28Z"/><path fill="#fff3ac" d="M47 2L49 7 54 9 49 11 47 16 45 11 40 9 45 7ZM9 5L10 9 14 10 10 11 9 15 8 11 4 10 8 9Z"/></svg>Миры</button>
+</div>
 <div class="actions">
 <button class="primary big" id="open"><svg><use href="#camera"/></svg>Оживить на столе</button>
 <button class="big choose"><svg><use href="#photo"/></svg>Выбрать фото</button>
@@ -114,7 +118,7 @@
 <button id="install" class="big primary" hidden>Установить Живинку</button>
 <p id="installHint"></p>
 <button id="retryCache" hidden>Скачать заново</button>
-<p>Камера, рисование, игры, альбом, подсказки и сказки работают на устройстве. Для озвучки нужен установленный русский голос.</p>
+<p>Камера, рисование, игры, альбом, подсказки и сказки работают на устройстве. Все встроенные сказки уже с голосом. Языковые пакеты и микрофон для них не нужны.</p>
 <small>Модель обучена в том числе на переработанных рисунках Quick, Draw! Dataset от Google, Inc. · CC BY 4.0<br>github.com/googlecreativelab/quickdraw-dataset<br>creativecommons.org/licenses/by/4.0/</small>
 </dialog>
 <dialog id="helpBox">
@@ -213,7 +217,18 @@
 <div id="swatches"></div>
 <div class="pair"><button id="undoPen">Отменить штрих</button><button id="clearPen">Очистить</button></div>
 <button id="finishPen" class="big primary">Оживить!</button></dialog>
-<dialog id="storyBox"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Сказка на ночь</h2><p id="storyText"></p><button class="primary" id="readStory">Прочитать вслух</button><button id="nextStory">Ещё сказку</button><button class="big" id="drawStory">Дорисовать в сказку</button><button class="big" id="askAI" hidden>Сочинить с ИИ · для взрослых</button><p id="readHint"></p></dialog>
+<dialog id="storyBox" aria-labelledby="storyTitle">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<div class="storySky"><img id="storyArt" alt=""><i>✦</i><i>✦</i><i>✧</i></div>
+<h2 id="storyTitle"></h2>
+<div id="books" role="group" aria-label="Выбери сказку"></div>
+<div class="reader"><button class="primary" id="readStory"><svg aria-hidden="true"><use href="#play"/></svg><span>Слушать</span></button>
+<button id="nextStory">Ещё<svg aria-hidden="true" viewBox="0 0 26 26"><path d="M4 13H21M14 5L22 13 14 21"/></svg></button></div>
+<progress id="storyProgress" max="1" value="0" aria-label="Сколько прослушано"></progress>
+<p id="readHint" role="status"></p><p id="storyText"></p>
+<details id="storyCastBox"><summary>С именами моих героев</summary><p id="storyCast" hidden></p></details>
+<button class="big" id="drawStory"><svg><use href="#pen"/></svg>Дорисовать в сказку</button>
+<button class="big" id="askAI" hidden>Сочинить с ИИ · для взрослых</button></dialog>
 <dialog id="assistantBox" class="panel" aria-labelledby="aiTitle">
 <button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
 <h2 id="aiTitle">Для взрослых</h2>
