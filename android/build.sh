@@ -23,7 +23,17 @@ writeFileSync(path,html.replace('</body>',()=>'<script>'+readFileSync('android/b
 JS
 cp dist/icon512.png "$work/res/drawable-nodpi/icon.png"
 "$TOOLS/aapt2" compile --dir "$work/res" -o "$work/res.zip"
-"$TOOLS/aapt2" link -I "$PLATFORM" --manifest android/AndroidManifest.xml -A "$work/assets" -o "$work/base.apk" "$work/res.zip"
+manifest=android/AndroidManifest.xml
+package=app.zhivinka.offline.preview
+if [[ -z "${ZHIVINKA_KEYSTORE:-}" ]]; then
+  # The first preview has a different ephemeral signing key. Keep it and its
+  # private album installed when a family tries this offline preview.
+  package=app.zhivinka.offline.preview.local
+  sed 's/android:label="Живинка"/android:label="Живинка офлайн"/' "$manifest" > "$work/AndroidManifest.xml"
+  manifest="$work/AndroidManifest.xml"
+fi
+"$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$manifest" --rename-manifest-package "$package" \
+  -A "$work/assets" -o "$work/base.apk" "$work/res.zip"
 if [[ -n "${ECJ_JAR:-}" ]]; then
   java -jar "$ECJ_JAR" -1.8 -proc:none -encoding UTF-8 -bootclasspath "$PLATFORM:$TOOLS/core-lambda-stubs.jar" -d "$work/classes" android/src/*.java
 else
@@ -44,6 +54,9 @@ apk="$OUT/Zhivinka-8-Android.apk"
 "$TOOLS/apksigner" sign --ks "$ZHIVINKA_KEYSTORE" --ks-pass env:ZHIVINKA_KEYPASS --out "$apk" "$work/aligned.apk"
 "$TOOLS/apksigner" verify --verbose "$apk"
 "$TOOLS/zipalign" -c 4 "$apk"
+badging=$("$TOOLS/aapt2" dump badging "$apk")
+grep -Fq "package: name='$package'" <<< "$badging"
+grep -Fq "launchable-activity: name='app.zhivinka.offline.preview.GameActivity'" <<< "$badging"
 permissions=$("$TOOLS/aapt2" dump permissions "$apk")
 echo "$permissions"
 if grep -q 'android.permission.INTERNET' <<< "$permissions"; then exit 1; fi

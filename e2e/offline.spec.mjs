@@ -122,6 +122,28 @@ test('a corrupt release cannot partly repair storage or remove the album',async(
     await expect(page.locator('#augmented')).toBeVisible();
   }finally{await disconnect()}
 });
+test('cold launch with a damaged model explains recovery and restores the saved hero',async({page,context})=>{
+  await page.goto('/dist/');await ready(page);await drawHouse(page);
+  await page.locator('#storeHero').click();
+  await expect(page.locator('#hubNote')).toContainText('сохранён');
+  const bytes=await modelState(page,'corrupt');
+  expect(bytes).toBeGreaterThan(7);
+  await page.close();
+  await context.setOffline(true);
+  const reopened=await context.newPage();
+  const response=await reopened.goto('/dist/index.html');
+  expect(response.status()).toBe(503);
+  await expect(reopened.locator('body')).toContainText('сохранить альбом');
+  await context.setOffline(false);
+  await reopened.getByRole('link',{name:'Попробовать снова'}).click();
+  await ready(reopened);
+  expect(await modelState(reopened)).toBe(bytes);
+  await context.setOffline(true);
+  await reopened.reload();await ready(reopened);
+  await reopened.locator('#openAlbum').click();
+  await reopened.locator('#collection button').first().click();
+  await expect(reopened.locator('#augmented')).toBeVisible();
+});
 test('bundled HTML boots offline, without any connections or service worker',async({page,context})=>{
   await context.setOffline(true);
   const errors=[],external=[];

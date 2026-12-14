@@ -67,7 +67,26 @@ export function offline() {
                     const existing = await navigator.serviceWorker.getRegistration('./');
                     if (!existing || existing.scope !== new URL('./', location.href).href || repair)
                         await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' });
-                    return (await navigator.serviceWorker.ready).active;
+                    const active = (await navigator.serviceWorker.ready).active;
+                    if (!active)
+                        throw Error();
+                    // ready can resolve during activation, before the worker controls this page.
+                    if (active.state !== 'activated') {
+                        await new Promise((resolve, reject) => {
+                            function changed() {
+                                if (active?.state === 'activated' || active?.state === 'redundant') {
+                                    active.removeEventListener('statechange', changed);
+                                    if (active.state === 'activated')
+                                        resolve();
+                                    else
+                                        reject(Error());
+                                }
+                            }
+                            active.addEventListener('statechange', changed);
+                            changed();
+                        });
+                    }
+                    return active;
                 })(),
                 new Promise((_, reject) => { timer = setTimeout(() => reject(Error()), 25000); })
             ]);
