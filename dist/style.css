@@ -487,3 +487,19 @@ li strong{display:block;color:var(--ink);font-size:1.12rem;margin-bottom:3px;-we
   #home .demo{width:min(76vw,44svh)}
   #home .private{margin-top:7px}
 }
+#transfer{border-top:1px solid #e6dbf3;margin-top:18px;padding:14px 0 0}
+#transfer summary{cursor:pointer;color:#543492;font-weight:800;padding:6px}
+#transfer p{margin:8px 0;font-size:.95rem}
+.fileButton,#backupFiles a{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#4b288a;border:2px solid #dfcef7;padding:8px 10px;border-radius:20px;min-height:48px;font-weight:800;overflow:hidden}
+.fileButton:focus-within{outline:3px solid #ffa900}
+.fileButton input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#backupFiles a{margin-top:8px;color:white;background:#653bc4;text-decoration:none}
+#adventure,#familyReport{border:2px solid #e8dcff;border-radius:20px;margin-top:12px;padding:10px 12px;background:#fbf8ff}
+#adventure summary,#familyReport summary{padding:4px 0;color:#5228a0;font-weight:900;cursor:pointer}
+#adventure label{display:flex;align-items:center;justify-content:space-between;font-weight:800;gap:14px;margin:9px 0}
+#adventure select{border:1px solid #cfbce7;background:white;color:#382855;border-radius:12px;padding:8px;font:inherit;min-height:44px;min-width:0;flex:1}
+#adventure input{width:24px;height:24px;accent-color:#7449da}
+#adventure .pair button{padding:6px;font-size:.95rem}
+#adventure p,#familyReport p{font-size:.94rem;margin:10px 0 0}
+#familyScores{white-space:pre-line;text-align:left}
+#countGames,#clearWorld{margin-top:12px}

@@ -69,7 +69,7 @@ export function guessing(apply, notice) {
         refresh();
     } };
     return {
-        refresh,
+        refresh, book,
         remember(hero) {
             const ok = book.learn(book.guess(hero), hero.role || 'friend', hero.style);
             $('hubNote').textContent = ok ? 'Запомнили форму на этом устройстве!' : 'Не удалось сохранить пример.';

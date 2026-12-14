@@ -1,4 +1,5 @@
 import {defaultMotion} from './recognition.js';
+import {transfers} from './backup.js';
 import {quests} from './quests.js';
 import {worlds} from './worlds.js';
 import {newScene,joinScene,shelf,sketchbook,sprite,resizeHero} from './album.js';
@@ -74,6 +75,7 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
       $('watch').disabled=get().studio;
     }
     if(next==='games')for(const el of $('quests').children)el.setAttribute('aria-pressed',String(el.dataset.id===game.preference));
+    if(next==='places')$('clearWorld').hidden=!get().landscape;
     if(next==='places')for(const el of $('worlds').children)el.setAttribute('aria-pressed',String(el.dataset.id===(get().world||'plain')));
     hub.scrollTop=0;
   }
@@ -184,6 +186,7 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
       }
     }catch{$('albumNote').textContent='Браузер запретил доступ к альбому.'}
   }
+  transfers(guess.book,async()=>{await browse(adding);guess.refresh()});
   $('openAlbum').onclick=()=>browse(false);
   $('addFriend').onclick=()=>browse(true);
   $('moreGames').onclick=()=>{hub.showModal();chooseTab('games')};
@@ -197,6 +200,14 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
     const mark=document.createElement('span');mark.textContent=icon||'✧';
     mark.style.background='linear-gradient('+top+','+bottom+')';b.prepend(mark);b.dataset.id=key;
   }
+  $('drawWorld').onclick=async()=>{
+    const d=get(),version=token;
+    const item=await pad('Фон');
+    if(!item||version!==token||get()!==d)return;
+    d.landscape=sprite(item);d.sleeping=false;hub.close();
+    notice('Твой рисунок стал частью мира!');
+  };
+  $('clearWorld').onclick=()=>{get().landscape=null;hub.close()};
   $('record').onclick=()=>{hub.close();if(capture.active)capture.stop();else capture.start()};
   $('voiceMovie').onclick=()=>{
     if(!confirm('Для взрослых. Разрешить запись голоса и звуков вокруг в этот ролик? Видео останется в браузере до скачивания или закрытия просмотра.'))return;

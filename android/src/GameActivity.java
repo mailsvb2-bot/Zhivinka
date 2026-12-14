@@ -21,6 +21,7 @@ public final class GameActivity extends Activity {
     private PermissionRequest pending;
     private ValueCallback<Uri[]> picker;
     private ExportFile export;
+    private boolean pickingAlbum;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -83,9 +84,13 @@ public final class GameActivity extends Activity {
                                                         FileChooserParams params) {
                 if (picker != null || !PAGE.equals(w.getUrl())) return false;
                 picker = callback;
+                pickingAlbum = false;
+                for (String mime : params.getAcceptTypes()) {
+                    if ("application/json".equals(mime)) pickingAlbum = true;
+                }
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                            .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), OPEN);
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType(pickingAlbum ? "application/json" : "image/*"), OPEN);
                 } catch (RuntimeException e) {
                     picker = null; callback.onReceiveValue(null);
                 }
@@ -125,7 +130,7 @@ public final class GameActivity extends Activity {
             picker = null;
             try {
                 String type = uri == null ? null : getContentResolver().getType(uri);
-                if (type == null || !type.startsWith("image/")) uri = null;
+                if (type == null || (pickingAlbum ? !"application/json".equals(type) : !type.startsWith("image/"))) uri = null;
             } catch (RuntimeException error) { uri = null; }
             callback.onReceiveValue(uri == null ? null : new Uri[]{uri});
         } else if (code == ExportFile.SAVE) export.save(uri);

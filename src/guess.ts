@@ -55,7 +55,7 @@ export function guessing(apply:(item:Cutout,role:Role)=>boolean|undefined,notice
   };
   box.onclose=()=>{if(!box.open){item=sample=null;$('guessArt').replaceChildren();refresh()}};
   return {
-    refresh,
+    refresh,book,
     remember(hero:Cutout){
       const ok=book.learn(book.guess(hero),hero.role||'friend',hero.style);
       $('hubNote').textContent=ok?'Запомнили форму на этом устройстве!':'Не удалось сохранить пример.';

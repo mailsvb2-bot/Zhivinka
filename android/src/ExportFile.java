@@ -22,6 +22,7 @@ public final class ExportFile {
         if (file != null) return false;
         switch (type) {
             case "image/jpeg": extension = "jpg"; break;
+            case "application/json": extension = "json"; break;
             case "image/png": extension = "png"; break;
             case "image/gif": extension = "gif"; break;
             case "video/webm": extension = "webm"; break;

@@ -124,6 +124,9 @@
 <dialog id="helpBox">
 <button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
 <h2>Как оживить рисунок?</h2>
+<details id="familyReport"><summary>Для взрослых · Результаты игр</summary>
+<p>Очки / завершённые раунды по игре. Только на этом устройстве, без имён, времени и снимков.</p>
+<p id="familyScores"></p><button id="countGames">Считать на устройстве</button></details>
 <ol>
 <li><strong>Нарисуй героев</strong>Возьми белый лист и яркие карандаши. Оставь просветы между рисунками, чтобы они двигались по отдельности.</li>
 <li><strong>Покажи его камере</strong>Помести рисунки в кадр и подержи телефон ровно. Когда герои оживут, можно направить камеру в другую сторону.</li>
@@ -167,8 +170,17 @@
 <dialog id="hub" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
 <h2>Моя игра</h2>
 <nav id="tabs"><button data-page="games">Игры</button><button data-page="places">Миры</button><button data-page="friends">Герои</button><button data-page="magic">Магия</button></nav>
-<section id="games"><div id="quests" class="tiles"></div></section>
-<section id="places" hidden><div id="worlds" class="tiles"></div></section>
+<section id="games"><details id="adventure">
+<summary>🏆 Собрать приключение</summary>
+<div class="pair"><button id="lessonPlan">🔢 Учимся</button><button id="familyPlan">🐱🐰 Вдвоём</button></div>
+<label>1 <select id="stageOne"></select></label><label>2 <select id="stageTwo"></select></label><label>3 <select id="stageThree"></select></label>
+<label>Целей в игре <select id="roundSize"><option>3</option><option>5</option><option>10</option></select></label>
+<label>🐱🐰 Играем по очереди <input id="twoPlayers" type="checkbox"></label>
+<p>Выбери три игры. Если играете вдвоём, передавайте телефон после каждого очка. Сначала ход котёнка.</p>
+<button id="startAdventure" class="big primary">Поехали!</button></details><div id="quests" class="tiles"></div></section>
+<section id="places" hidden><div id="worlds" class="tiles"></div>
+<button id="drawWorld" class="big"><svg><use href="#pen"/></svg>Нарисовать свой фон</button>
+<button id="clearWorld" hidden>Убрать мой фон</button></section>
 <section id="friends" hidden>
 <div id="castList"></div>
 <label>Имя <input id="nickname" autocomplete="off" maxlength="18" placeholder="Как зовут героя?"></label>
@@ -211,7 +223,11 @@
 <label id="learnChoice"><input type="checkbox" id="learnShape">Запомнить форму на этом устройстве</label>
 <button class="big primary" id="acceptGuess"></button>
 </dialog>
-<dialog id="album" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Мой альбом</h2><p id="albumNote"></p><div id="collection"></div></dialog>
+<dialog id="album" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Мой альбом</h2><p id="albumNote"></p><div id="collection"></div>
+<details id="transfer"><summary>Для взрослых · Перенести альбом</summary>
+<p>Копия содержит героев, их имена и запомненные формы. Храните её у себя. Для переноса откройте файл на другом устройстве.</p>
+<div class="pair"><button id="backupAlbum">Создать копию</button><label class="fileButton">Открыть копию<input id="restoreAlbum" type="file" accept="application/json"></label></div>
+<p id="transferNote" role="status"></p><div id="backupFiles"></div></details></dialog>
 <dialog id="sketch" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Мой рисунок</h2><p id="penHelp"></p>
 <canvas id="pad" role="img" width="600" height="600" aria-label="Поле для рисования"></canvas>
 <div id="swatches"></div>
