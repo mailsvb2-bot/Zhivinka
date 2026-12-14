@@ -75,5 +75,19 @@ jobs:
           node-version: '24'
       - name: Install XcodeGen
         run: command -v xcodegen || brew install xcodegen
-      - name: Build for iOS and run iPhone and iPad simulators
-        run: bash ios/check.sh
+      - name: Build unsigned iOS release and check embedded game
+        id: build
+        run: bash ios/check.sh build
+      - name: Run offline UI test on iPhone simulator
+        run: bash ios/check.sh iPhone
+      - name: Run offline UI test on iPad simulator
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bash ios/check.sh iPad
+      - name: Preserve the simulator application bundle
+        run: ditto -c -k --keepParent ios/DerivedData/Build/Products/Debug-iphonesimulator/Zhivinka.app Zhivinka-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zhivinka-iOS-Simulator
+          path: Zhivinka-Simulator.zip
+          if-no-files-found: error
+          compression-level: 0

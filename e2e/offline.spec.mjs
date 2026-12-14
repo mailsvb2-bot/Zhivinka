@@ -1,6 +1,7 @@
 import {execFileSync} from "node:child_process";
 import {existsSync} from "node:fs";
 import {test,expect} from '@playwright/test';
+import {origin} from '../compatibility/origin.mjs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 async function drawHouse(page){
@@ -54,15 +55,72 @@ test('offline on subsequent launch, recognition, album, a local story and photo'
   await expect(reopened.locator('#augmented')).toBeVisible();
   expect(cloud).toEqual([]);expect(errors).toEqual([]);
 });
+// Edit the real resource database, never the album or the active worker.
+async function modelState(page,operation='inspect'){
+  return page.evaluate(async operation=>{
+    const {scope}=await navigator.serviceWorker.ready;
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('zhivinka-offline:'+scope);
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        const db=req.result;
+        const tx=db.transaction('resources','readwrite');
+        const store=tx.objectStore('resources'),scan=store.openCursor();
+        let size=null;
+        scan.onsuccess=()=>{
+          const cursor=scan.result;
+          if(!cursor)return;
+          if(cursor.key[1]===scope+'model.js'){
+            const row=cursor.value;
+            size=row.bytes.byteLength;
+            if(operation==='delete')cursor.delete();
+            if(operation==='corrupt')cursor.update({...row,bytes:new ArrayBuffer(7)});
+          }
+          cursor.continue();
+        };
+        tx.oncomplete=()=>{db.close();resolve(size)};
+        tx.onabort=()=>{db.close();reject(tx.error)};
+      };
+    });
+  },operation);
+}
 test('a missing offline model clears readiness and can be repaired',async({page})=>{
   await page.goto('/dist/');await ready(page);
-  await page.evaluate(async()=>{
-    const name=(await caches.keys()).find(n=>n.startsWith('zhivinka:'));
-    await (await caches.open(name)).delete('./model.js');
-  });
+  const size=await modelState(page,'delete');
+  expect(size).toBeGreaterThan(7);
+  expect(await modelState(page)).toBeNull();
   await page.locator('#offline').click();
   await expect(page.locator('#retryCache')).toBeVisible();
   await page.locator('#retryCache').click();await ready(page);
+  expect(await modelState(page)).toBe(size);
+});
+test('a corrupt release cannot partly repair storage or remove the album',async({page,context})=>{
+  const {site,faults,disconnect}=await origin();
+  try{
+    await page.goto(site);await ready(page);await drawHouse(page);
+    await page.locator('#storeHero').click();
+    await expect(page.locator('#hubNote')).toContainText('сохранён');
+    await page.reload();await ready(page);
+    const size=await modelState(page,'corrupt');
+    expect(size).toBeGreaterThan(7);
+    await page.locator('#offline').click();
+    const retry=page.locator('#retryCache');
+    await expect(retry).toBeVisible();
+    await expect(page.locator('#offline')).not.toHaveAttribute('data-ready','');
+    // Simulate a proxy returning a sign-in page for another file near the end.
+    faults.set('walk.js','<html>login</html>');
+    await retry.click();
+    await expect(retry).toBeVisible();
+    expect(await modelState(page)).toBe(7);
+    faults.clear();
+    await retry.click();await ready(page);
+    expect(await modelState(page)).toBe(size);
+    await disconnect();await context.setOffline(true);
+    await page.reload();await ready(page);
+    await page.locator('#openAlbum').click();
+    await page.locator('#collection button').first().click();
+    await expect(page.locator('#augmented')).toBeVisible();
+  }finally{await disconnect()}
 });
 test('bundled HTML boots offline, without any connections or service worker',async({page,context})=>{
   await context.setOffline(true);
@@ -104,6 +162,11 @@ test('camera capture and automatic toy selection run with network disconnected',
   await page.locator('#fixToy').click();await page.locator('#autoToy').click();
   await expect(page.locator('#toyBox')).not.toBeVisible();
   await expect(page.locator('#castCount')).toContainText('1');
+  for(const [tilt,mode] of [['flat','ball'],['upright','sky'],['flat','ball']]){
+    await page.evaluate(value=>window.postMessage(value,location.origin),tilt);
+    await expect(page.locator('#gameBar')).toHaveAttribute('data-active',mode,{timeout:10000});
+    await expect(page.locator('#score')).toBeVisible();
+  }
   await page.locator('#stillMode').click();
   await expect(page.locator('#backToAR')).toBeVisible();
   await page.locator('#backToAR').click();
