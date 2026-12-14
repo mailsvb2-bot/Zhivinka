@@ -69,6 +69,7 @@ test('leaving a scene discards its pending preview and stops all tracks',async t
 });
 test('each confirmed role leads to its own next scene with the hero’s name',()=>{
   const texts=model.roles.map(role=>continuation(role,'Трик'));
-  assert.equal(new Set(texts).size,8);
+  assert.ok(model.roles.length>=8);
+  assert.equal(new Set(texts).size,model.roles.length);
   assert.ok(texts.every(text=>text.includes('Трик')&&!text.includes('undefined')));
 });

@@ -24,7 +24,10 @@ function bundle(name){
 bundle('main.js');
 const code='(()=>{"use strict";const modules={},artFiles='+JSON.stringify(art)+';\n'+output.join('\n')+'\n})();';
 new Script(code);
-const page=read('index.html').replace(/<link rel="preload"[^>]+>/,'')
+const page=read('index.html')
+ .replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]+>/g,'')
+ .replace('<head>','<head><meta name="zhivinka-standalone" content="1">')
+ .replace(/<link rel="preload"[^>]+>/,'')
  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>')
  .replaceAll('logo.svg',data('logo.svg','image/svg+xml')).replaceAll('paper.svg',data('paper.svg','image/svg+xml'))
  .replaceAll('fonts/nunito.woff',data('fonts/nunito.woff','font/woff'))
