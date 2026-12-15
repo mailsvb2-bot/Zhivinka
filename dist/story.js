@@ -2,6 +2,7 @@ import { tale } from './senses.js';
 import { element } from './dom.js';
 import { assistant } from './connector.js';
 import { books, places, followUp } from './books.js';
+import { treasures, isTreasure, suggestions } from './treasures.js';
 import { narrator } from './narration.js';
 const $ = element;
 export const continuation = followUp;
@@ -77,6 +78,10 @@ export function storybook(actor, scene, draw, enter) {
             noReader();
         }
     }
+    function propPage(key) {
+        const [title, , , text] = treasures[key];
+        return { title: key === 'chest' ? 'Сундук открылся!' : title, choice: key, text, clips: ['prop-' + key], illustration: 'star' };
+    }
     function show(entry, play = true) {
         stop();
         current = entry;
@@ -89,6 +94,25 @@ export function storybook(actor, scene, draw, enter) {
         $('storyCast').textContent = entry.personal || '';
         const name = entry.illustration;
         cover.src = 'art/' + name + '.webp';
+        const art = $('propArt'), paths = $('paths'), choice = entry.choice;
+        const prop = choice && isTreasure(choice) ? choice : null;
+        cover.hidden = !!prop;
+        art.hidden = !prop;
+        art.dataset.open = String(prop === 'chest');
+        art.textContent = prop === 'chest' ? '✨ 🪙 ✨' : prop ? treasures[prop][1] : '';
+        $('playStory').hidden = !book;
+        const options = choice ? suggestions[choice] : undefined;
+        paths.replaceChildren();
+        paths.hidden = !options?.length;
+        for (const key of options || []) {
+            const button = document.createElement('button'), icon = document.createElement('span');
+            icon.textContent = treasures[key][1];
+            icon.setAttribute('aria-hidden', 'true');
+            button.append(icon, key === 'chest' ? 'Сундук' : treasures[key][0]);
+            button.dataset.prop = key;
+            button.onclick = () => { last = treasures[key][2]; show(propPage(key)); };
+            paths.append(button);
+        }
         shelf.hidden = !book;
         for (const button of shelf.children)
             button.setAttribute('aria-pressed', String(button === shelf.children[books.findIndex(b => b === book)]));
@@ -134,6 +158,14 @@ export function storybook(actor, scene, draw, enter) {
             text: tale(undefined, world, undefined, n), clips: ['start-' + world + '-' + n, 'end-' + n],
             personal: s.name || friend ? tale(s.name, world, friend, n) : undefined, illustration: ['plane', 'sun', 'star'][n] });
     }
+    $('playStory').onclick = () => {
+        if (!book)
+            return;
+        const saved = book;
+        stop();
+        box.close();
+        enter(saved, true);
+    };
     $('homeStory').onclick = () => openBook(books[0]);
     $('story').onclick = inScene;
     $('nextStory').onclick = () => book ? openBook(books[(books.indexOf(book) + 1) % books.length]) : inScene();
@@ -155,6 +187,7 @@ export function storybook(actor, scene, draw, enter) {
         $('role').value = 'auto';
         waiting = true;
         back.hidden = true;
+        back.textContent = 'Как дальше? ✦';
         const completed = await draw();
         if (!completed && waiting) {
             waiting = false;
@@ -173,12 +206,14 @@ export function storybook(actor, scene, draw, enter) {
         }
     });
     return {
-        placed(role) {
+        get suggested() { return waiting && current?.choice ? suggestions[current.choice] : undefined; },
+        placed(role, choice = role) {
             last = role;
             if (!waiting)
                 return;
             waiting = false;
-            current = { title: 'Что было дальше?', text: continuation(role), clips: ['draw-' + role],
+            back.textContent = choice === 'chest' ? '🗝️ Открыть сундук' : 'Как дальше? ✦';
+            current = isTreasure(choice) ? propPage(choice) : { choice, title: 'Что было дальше?', text: continuation(role), clips: ['draw-' + role],
                 personal: actor().name ? continuation(role, actor().name) : undefined, illustration: 'star' };
             back.hidden = false;
         },

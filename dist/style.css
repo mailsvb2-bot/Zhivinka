@@ -503,3 +503,25 @@ li strong{display:block;color:var(--ink);font-size:1.12rem;margin-bottom:3px;-we
 #adventure p,#familyReport p{font-size:.94rem;margin:10px 0 0}
 #familyScores{white-space:pre-line;text-align:left}
 #countGames,#clearWorld{margin-top:12px}
+
+/* Spoken tour, optional illustrated choices and the book-to-game shortcut. */
+#tour{position:absolute;bottom:4%;right:20%;padding:6px 9px;min-height:35px;background:#fff2bd;color:#703b0b;font-size:.86rem;gap:4px;box-shadow:0 2px 6px #30244815}
+#tour svg{width:18px;height:18px}
+#tour[aria-pressed=true],#hintVoice[data-state=playing]{background:#ffca42;color:#36204e}
+#home button.pointed{outline:4px solid #ef6691;outline-offset:3px;z-index:3}
+#playStory{background:#ffdc78;color:#6c320f;margin:8px auto 11px;min-height:48px}
+#paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px auto 15px}
+#paths button,#guessOptions button{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 2px;gap:3px;min-height:60px;font-size:.88rem;line-height:1.1;white-space:normal}
+#paths span,#guessOptions span{font-size:1.45rem;line-height:1.2}
+#guessOptions{max-height:34dvh;overflow:auto;overscroll-behavior:contain;padding:4px 3px 9px}
+#guessOptions button{width:100%}
+#propArt{font-size:clamp(42px,9vh,80px);position:relative;z-index:1}
+#propArt[data-open=true]{font-size:30px;line-height:32px;text-align:center;display:block;transform:translateY(-18px)}
+#propArt[data-open=true]::after,#propArt[data-open=true]::before{content:"";position:absolute;left:50%;box-sizing:border-box;width:92px;height:37px;background:repeating-linear-gradient(90deg,#a35433 0 10px,#ffbf3f 10px 17px,#a35433 17px 29px);border:4px solid #653119;border-radius:4px 4px 12px 12px;top:32px;transform:translateX(-50%)}
+#propArt[data-open=true]::before{top:5px;z-index:-1;background:#773b31;border:6px solid #f2ad47;border-radius:22px 22px 5px 5px;transform:translateX(-50%) rotate(-8deg)}
+@media(prefers-reduced-motion:no-preference){
+ #propArt[data-open=true]::before{animation:openLid .7s ease-out}
+ @keyframes openLid{from{transform:translate(-50%,29px)}}
+}
+@media(max-height:510px) and (orientation:landscape){#guessOptions{max-height:72dvh}#arControls.camBar{gap:6px}#arControls .round{min-height:38px;height:38px}}
+@media(max-width:355px){#tour{right:19%;font-size:0;padding:7px;gap:0}#guessOptions{grid-template-columns:repeat(3,minmax(0,1fr))}#guessOptions button{font-size:.76rem}#arControls{gap:4px}}

@@ -1,6 +1,7 @@
 import { recognizer, defaultMotion } from './recognition.js';
 import { sprite } from './album.js';
 import { element } from './dom.js';
+import { treasures, isTreasure } from './treasures.js';
 const $ = element;
 export const actions = {
     friend: ['Друг', 'Оживить друга', 'Новый герой присоединится к игре.'],
@@ -40,16 +41,25 @@ export function guessing(apply, notice) {
         role = key;
         for (const b of options.querySelectorAll('button'))
             b.setAttribute('aria-pressed', String(b.dataset.role === key));
-        $('acceptGuess').textContent = actions[key][1];
-        $('guessHint').textContent = actions[key][2];
+        const prop = isTreasure(key);
+        $('learnChoice').hidden = prop || !sample?.grid;
+        $('acceptGuess').textContent = prop ? 'В сказку!' : actions[key][1];
+        $('guessHint').textContent = prop ? treasures[key][0] + ' появится в игре.' : actions[key][2];
     }
-    for (const [key, [name]] of Object.entries(actions)) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = name;
-        b.dataset.role = key;
-        b.onclick = () => choose(key);
-        options.append(b);
+    const icons = { friend: '🙂', cat: '🐱', rabbit: '🐰', bear: '🐻', house: '🏠', car: '🚙', balloon: '🎈', sunny: '☀️', storm: '🌧️', food: '🍎', star: '⭐', heart: '❤️', tree: '🌳', flower: '🌷', plane: '✈️', butterfly: '🦋', fish: '🐟' };
+    function arrange(first = []) {
+        options.replaceChildren();
+        const all = [...first, 'chest', 'key', 'boat', ...Object.keys(actions), ...Object.keys(treasures)];
+        for (const key of new Set(all)) {
+            const b = document.createElement('button'), icon = document.createElement('span');
+            icon.textContent = isTreasure(key) ? treasures[key][1] : icons[key];
+            icon.setAttribute('aria-hidden', 'true');
+            b.type = 'button';
+            b.append(icon, isTreasure(key) ? treasures[key][0] : actions[key][0]);
+            b.dataset.role = key;
+            b.onclick = () => choose(key);
+            options.append(b);
+        }
     }
     $('acceptGuess').onclick = () => {
         if (!box.open || !item || !sample)
@@ -59,7 +69,7 @@ export function guessing(apply, notice) {
             $('guessHint').textContent = 'Уже 20 героев. Можно выбрать предмет.';
             return;
         }
-        if (remember)
+        if (remember && !isTreasure(role))
             notice(book.learn(sample, role) ? 'Запомнили на этом устройстве!' : 'Играем без сохранения примера');
         box.close();
     };
@@ -82,7 +92,8 @@ export function guessing(apply, notice) {
             hero.role ??= role || 'friend';
             hero.style ??= style || defaultMotion(hero.role, personal);
         },
-        offer(next) {
+        offer(next, first) {
+            arrange(first);
             item = next;
             sample = book.guess(next);
             $('guessTitle').textContent = sample.role ? (sample.personal ? 'Узнаю! Это ' : 'Это ') + actions[sample.role][0].toLowerCase() + '?' : 'Что получилось?';

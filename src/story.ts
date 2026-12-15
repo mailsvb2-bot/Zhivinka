@@ -2,13 +2,15 @@ import {tale} from './senses.js';
 import {element} from './dom.js';
 import {assistant} from './connector.js';
 import {books,places,followUp} from './books.js';
+import {treasures,isTreasure,suggestions} from './treasures.js';
+import type {Choice,Treasure} from './treasures.js';
 import {narrator} from './narration.js';
 import type {Role,Cutout} from './types.js';
 const $=element;
 export const continuation=followUp;
 type Book=typeof books[number];
-type Story={title:string;text:string;clips:string[];illustration:string;personal?:string};
-export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout[]}|null,draw:()=>Promise<boolean>,enter:(book:Book)=>void){
+type Story={choice?:Choice;title:string;text:string;clips:string[];illustration:string;personal?:string};
+export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout[]}|null,draw:()=>Promise<boolean>,enter:(book:Book,play?:boolean)=>void){
   const box=$<HTMLDialogElement>('storyBox'),back=$('storyReturn'),line=$('storyText');
   const read=$('readStory'),hint=$('readHint'),cover=$<HTMLImageElement>('storyArt');
   const meter=$<HTMLProgressElement>('storyProgress'),shelf=$('books');
@@ -54,6 +56,10 @@ export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout
       synth.speak(message);
     }catch{noReader()}
   }
+  function propPage(key:Treasure):Story{
+    const [title,,,text]=treasures[key];
+    return {title:key==='chest'?'Сундук открылся!':title,choice:key,text,clips:['prop-'+key],illustration:'star'};
+  }
   function show(entry:Story,play=true){
     stop();current=entry;
     back.hidden=true;
@@ -65,6 +71,20 @@ export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout
     $('storyCast').textContent=entry.personal||'';
     const name=entry.illustration;
     cover.src='art/'+name+'.webp';
+    const art=$('propArt'),paths=$('paths'),choice=entry.choice;
+    const prop=choice&&isTreasure(choice)?choice:null;
+    cover.hidden=!!prop;art.hidden=!prop;art.dataset.open=String(prop==='chest');
+    art.textContent=prop==='chest'?'✨ 🪙 ✨':prop?treasures[prop][1]:'';
+    $('playStory').hidden=!book;
+    const options=choice?suggestions[choice]:undefined;
+    paths.replaceChildren();paths.hidden=!options?.length;
+    for(const key of options||[]){
+      const button=document.createElement('button'),icon=document.createElement('span');
+      icon.textContent=treasures[key][1];icon.setAttribute('aria-hidden','true');
+      button.append(icon,key==='chest'?'Сундук':treasures[key][0]);button.dataset.prop=key;
+      button.onclick=()=>{last=treasures[key][2];show(propPage(key))};
+      paths.append(button);
+    }
     shelf.hidden=!book;
     for(const button of shelf.children)button.setAttribute('aria-pressed',String(button===shelf.children[books.findIndex(b=>b===book)]));
     if(!box.open)box.showModal();
@@ -97,6 +117,11 @@ export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout
       text:tale(undefined,world,undefined,n),clips:['start-'+world+'-'+n,'end-'+n],
       personal:s.name||friend?tale(s.name,world,friend,n):undefined,illustration:['plane','sun','star'][n]});
   }
+  $('playStory').onclick=()=>{
+    if(!book)return;
+    const saved=book;
+    stop();box.close();enter(saved,true);
+  };
   $('homeStory').onclick=()=>openBook(books[0]);
   $('story').onclick=inScene;
   $('nextStory').onclick=()=>book?openBook(books[(books.indexOf(book)+1)%books.length]):inScene();
@@ -111,7 +136,7 @@ export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout
       book=undefined;current=saved;$('askAI').hidden=!aiAvailable;
     }
     $<HTMLSelectElement>('role').value='auto';
-    waiting=true;back.hidden=true;
+    waiting=true;back.hidden=true;back.textContent='Как дальше? ✦';
     const completed=await draw();
     if(!completed&&waiting){waiting=false;show(saved,false)}
   };
@@ -121,11 +146,13 @@ export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout
     if(document.hidden){if(speaking||box.dataset.state==='loading')stop();else voice.pause()}
   });
   return {
-    placed(role:Role){
+    get suggested(){return waiting&&current?.choice?suggestions[current.choice]:undefined},
+    placed(role:Role,choice:Choice=role){
       last=role;
       if(!waiting)return;
       waiting=false;
-      current={title:'Что было дальше?',text:continuation(role),clips:['draw-'+role],
+      back.textContent=choice==='chest'?'🗝️ Открыть сундук':'Как дальше? ✦';
+      current=isTreasure(choice)?propPage(choice):{choice,title:'Что было дальше?',text:continuation(role),clips:['draw-'+role],
         personal:actor().name?continuation(role,actor().name):undefined,illustration:'star'};
       back.hidden=false;
     },

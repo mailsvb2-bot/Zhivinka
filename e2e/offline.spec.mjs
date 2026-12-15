@@ -249,9 +249,9 @@ test('cold restart of a saved profile into airplane mode',async({playwright},inf
   }finally{await second.close()}
 });
 test('the signed Android package contains the standalone game and streams a valid snapshot',async({page,context})=>{
-  const apk='android/build/Zhivinka-9-Android.apk';
+  const apk='android/build/Zhivinka-9.1-Android.apk';
   test.skip(!existsSync(apk),'Build the Android preview first');
-  const html=execFileSync('unzip',['-p',apk,'assets/index.html'],{maxBuffer:12*1024*1024});
+  const html=execFileSync('unzip',['-p',apk,'assets/index.html'],{maxBuffer:18*1024*1024});
   const url='https://appassets.androidplatform.net/index.html';
   const unexpected=[];
   page.on('request',req=>{if(/^https?:/.test(req.url())&&req.url()!==url)unexpected.push(req.url())});
@@ -364,4 +364,45 @@ test('create a world, run a family adventure, switch back and keep only the chos
   await page.locator('#adventure summary').tap();
   await expect(page.locator('#stageOne')).toHaveValue('count');
   await expect(page.locator('#twoPlayers')).toBeChecked();
+});
+test('APK with speech synthesis disabled opens the silver key chest and voices the next choice',async({page,context})=>{
+  const apk='android/build/Zhivinka-9.1-Android.apk';
+  test.skip(!existsSync(apk),'Build the Android preview first');
+  const html=execFileSync('unzip',['-p',apk,'assets/index.html'],{maxBuffer:18*1024*1024});
+  const url='https://appassets.androidplatform.net/index.html';
+  const unexpected=[];
+  page.on('request',req=>{if(/^https?:/.test(req.url())&&req.url()!==url)unexpected.push(req.url())});
+  await context.setOffline(true);
+  await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
+  await page.goto(url);await ready(page);await inspectVoice(page,'tap');
+  await page.locator('#tour').tap();
+  await expect(page.locator('#homeStory')).toHaveClass(/pointed/);
+  await expect(page.locator('#tour')).toHaveAttribute('data-state','playing');
+  await page.locator('#homeStory').tap();
+  await expect(page.locator('#homeStory')).not.toHaveClass(/pointed/);
+  await page.locator('#drawStory').tap();
+  const pad=page.locator('#pad');
+  const {x,y,width,height}=await pad.boundingBox();
+  await page.mouse.move(x+width*.2,y+height*.3);await page.mouse.down();
+  await page.mouse.move(x+width*.8,y+height*.7,{steps:10});await page.mouse.up();
+  await page.locator('#finishPen').tap();
+  await expect(page.locator('#guessOptions button')).toHaveCount(41);
+  await expect(page.locator('#guessOptions [data-role="chest"]')).toBeVisible();
+  await page.locator('#guessOptions [data-role="friend"]').tap();
+  await page.locator('#acceptGuess').tap();
+  await page.locator('#storyReturn').tap();
+  await expect(page.locator('#storyText')).toContainText('серебряный ключик');
+  await expect(page.locator('#paths button').first()).toHaveText(/Сундук/);
+  await page.locator('#paths [data-prop="chest"]').tap();
+  await expect(page.locator('#storyTitle')).toHaveText('Сундук открылся!');
+  await expect(page.locator('#storyText')).toContainText('монетки');
+  await expect(page.locator('#storyBox')).toHaveAttribute('data-state','playing');
+  await expect(page.locator('#propArt')).toBeVisible();
+  await page.locator('#paths [data-prop="island"]').tap();
+  await expect(page.locator('#storyText')).toContainText('пальмой');
+  await expect(page.locator('#storyBox')).toHaveAttribute('data-state','playing');
+  await page.locator('#storyBox [data-dismiss]').tap();
+  await expect.poll(()=>page.evaluate(()=>window.narrationTest.active)).toEqual(0);
+  expect(await page.evaluate(()=>window.narrationTest.peak)).toEqual(1);
+  expect(unexpected).toEqual([]);
 });

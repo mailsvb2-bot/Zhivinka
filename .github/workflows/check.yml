@@ -37,13 +37,13 @@ jobs:
       - name: Package tested offline downloads
         run: |
           npm run offline
-          cp android/build/Zhivinka-9-Android.apk Zhivinka-9.apk
-          sha256sum Zhivinka-9.apk Zhivinka.html > SHA256SUMS
+          cp android/build/Zhivinka-9.1-Android.apk Zhivinka-9.1.apk
+          sha256sum Zhivinka-9.1.apk Zhivinka.html > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Zhivinka-9-Android-and-HTML
+          name: Zhivinka-9.1-Android-and-HTML
           path: |
-            Zhivinka-9.apk
+            Zhivinka-9.1.apk
             Zhivinka.html
             SHA256SUMS
           if-no-files-found: error

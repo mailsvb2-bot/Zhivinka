@@ -6,6 +6,7 @@ import {newScene,joinScene,shelf,sketchbook,sprite,resizeHero} from './album.js'
 import {storybook} from './story.js';
 import {senses} from './senses.js';
 import {actions,guessing} from './guess.js';
+import {treasures,isTreasure} from './treasures.js';
 import {movie} from './movie.js';
 
 const $=id=>document.getElementById(id);
@@ -21,7 +22,7 @@ function picture(parent,item,click,selected){
 export function studio({extract,get,group,refresh,start,game,notice,sound}){
   const hub=$('hub'),pad=sketchbook(),album=$('album'),rows=$('collection');
   const capture=movie($('augmented'),notice);
-  function visit({id,world}){
+  function visit({id,world},play=false){
     const c=document.createElement('canvas'),ctx=c.getContext('2d');
     const image=$('books').querySelector('[data-book="'+id+'"] img');
     const ready=image?.naturalWidth>0;
@@ -40,6 +41,7 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
     const role=({rocket:'plane',cloud:'storm',sun:'sunny'})[id]||id;
     const hero={width:c.width,height:c.height,pixels:ctx.getImageData(0,0,c.width,c.height).data,role,style:'fly'};
     start({...newScene(hero),world});
+    if(play)game.pick(({star:'sky',rocket:'race',cloud:'rain',plane:'bubble',sun:'wing',heart:'food'})[id]||'sky');
   }
   const story=storybook(actor,get,()=>draw(true),visit);
   $('homeWorlds').onclick=()=>{
@@ -116,10 +118,11 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
     if(!adding){guess.motion(item);start(newScene(item));return}
     if(!get())return;
     const role=$('role').value;
-    if(role==='auto')guess.offer(item);
+    if(role==='auto')guess.offer(item,story.suggested);
     else place(item,role);
   }
-  function place(item,role){
+  function place(item,choice){
+    const role=isTreasure(choice)?treasures[choice][2]:choice;
     const d=get();if(!d)return false;
     if(!['friend','fish','heart','plane','butterfly','cat','rabbit','bear'].includes(role)){
       const art=sprite(resizeHero(item));
@@ -134,10 +137,10 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
       if(role==='sunny'||role==='storm'){d.world=role;d.weather=art}
       if(role==='balloon'){actor().style='fly';actor().lift=art;group().react('jump')}
       if(role==='car'){actor().style='drive';actor().ride=art;group().react('come',.77,.82)}
-      story.placed(role);$('role').value='auto';hub.close();sound([659,784]);return true;
+      story.placed(role,choice);$('role').value='auto';hub.close();sound([659,784]);return true;
     }
     if(d.items.length>=20){$('hubNote').textContent='В этой сцене уже 20 героев';return}
-    story.placed(role);
+    story.placed(role,choice);
     current=joinScene(d,{...item,role,style:role==='heart'?'fly':role==='friend'?(item.style||'walk'):defaultMotion(role,true)});
     $('role').value='auto';d.sleeping=false;
     hub.close();refresh();sound([659,784,1047]);return true;
@@ -166,6 +169,9 @@ export function studio({extract,get,group,refresh,start,game,notice,sound}){
     hub.close();
   };
   $('createHero').onclick=()=>draw(false);
+  const extras=document.createElement('optgroup');extras.label='Из сказок';
+  for(const [key,[name,icon]] of Object.entries(treasures))extras.append(new Option(icon+' '+name,key));
+  $('role').append(extras);
   $('drawFriend').onclick=()=>draw(true);
   async function browse(guest){
     adding=guest;const version=token;

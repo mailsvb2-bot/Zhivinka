@@ -1,3 +1,4 @@
+import {guide} from './guide.js';
 import {adventurePanel,begin,turn,nextStage} from './adventure.js';
 import {lesson,quests} from './quests.js';
 import {tiltSensor} from './tilt.js';
@@ -8,6 +9,7 @@ export function playbar(canvas,sound,message){
   const sensor=tiltSensor(window),bar=$('gameBar'),score=$('score'),number=$('points');
   const buttons=[...bar.querySelectorAll('[data-game]')];
   let game,progress,preference='auto',pending,since=0,mode,session=0,beat=-1;
+  const speaker=guide(()=>game&&mode?{mode,count:progress.count}:undefined);
   const history=adventurePanel(plan=>{
     if(!game)return;
     $('hub').close();
@@ -40,6 +42,8 @@ export function playbar(canvas,sound,message){
   function switchTo(next){
     pending=null;mode=next;game.choose(next);
     bar.dataset.active=mode;refresh();
+    $('hintVoice').hidden=mode==='off';
+    if(preference!=='auto')speaker.prompt();
   }
   for(const button of buttons)button.onclick=async()=>{
     if(!game)return;
@@ -68,6 +72,7 @@ export function playbar(canvas,sound,message){
     },
     fit,
     stop(){
+      speaker.stop();
       if(progress?.route)preference='auto';
       session++;sensor.stop();bar.hidden=score.hidden=true;progress=game=null;
     },
@@ -92,6 +97,7 @@ export function playbar(canvas,sound,message){
     },
     caught(event){
       history.record(mode,event.win);
+      if(!event.win&&(mode==='letters'||mode==='english'))speaker.prompt();
       const route=progress.route;
       if(route){
         if(event.win)route.won=true;

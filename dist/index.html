@@ -66,6 +66,7 @@
 <div class="tape left"></div><div class="tape right"></div>
 <canvas id="example" width="1360" height="748" role="button" tabindex="0" aria-label="Поиграть с котёнком"></canvas>
 <button class="tryTable" id="sampleAR"><svg><use href="#play"/></svg>Пример AR</button>
+<button id="tour" aria-label="Подскажи, как играть"><svg><use href="#sound"/></svg>Подскажи</button>
 <button class="round pause" id="demoPause" aria-label="Остановить пример"><svg><use href="#pause"/></svg></button>
 </div>
 </div>
@@ -164,6 +165,7 @@
 <button id="again" class="round" aria-label="Снять заново" title="Снять заново"><svg><use href="#crop"/></svg><span>Заново</span></button>
 <button id="walkPause" class="round" aria-label="Пауза" title="Пауза"><svg><use href="#pause"/></svg><span>Пауза</span></button>
 <button id="picture" class="round" aria-label="Снимок" title="Сфотографировать героев"><svg><use href="#camera"/></svg><span>Снимок</span></button>
+<button id="hintVoice" class="round" aria-label="Слушать задание"><svg><use href="#sound"/></svg><span>Задание</span></button>
 <button id="replay" class="round" aria-label="Повторить выход с листа" title="Повторить выход с листа"><svg><use href="#retry"/></svg><span>Повтор</span></button>
 </div>
 </dialog>
@@ -235,13 +237,15 @@
 <button id="finishPen" class="big primary">Оживить!</button></dialog>
 <dialog id="storyBox" aria-labelledby="storyTitle">
 <button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
-<div class="storySky"><img id="storyArt" alt=""><i>✦</i><i>✦</i><i>✧</i></div>
+<div class="storySky"><img id="storyArt" alt=""><span id="propArt" aria-hidden="true" hidden></span><i>✦</i><i>✦</i><i>✧</i></div>
 <h2 id="storyTitle"></h2>
 <div id="books" role="group" aria-label="Выбери сказку"></div>
 <div class="reader"><button class="primary" id="readStory"><svg aria-hidden="true"><use href="#play"/></svg><span>Слушать</span></button>
 <button id="nextStory">Ещё<svg aria-hidden="true" viewBox="0 0 26 26"><path d="M4 13H21M14 5L22 13 14 21"/></svg></button></div>
 <progress id="storyProgress" max="1" value="0" aria-label="Сколько прослушано"></progress>
-<p id="readHint" role="status"></p><p id="storyText"></p>
+<p id="readHint" role="status"></p>
+<button class="big" id="playStory"><svg><use href="#play"/></svg>Играть с героем</button>
+<div id="paths" role="group" aria-label="Что будет дальше?" hidden></div><p id="storyText"></p>
 <details id="storyCastBox"><summary>С именами моих героев</summary><p id="storyCast" hidden></p></details>
 <button class="big" id="drawStory"><svg><use href="#pen"/></svg>Дорисовать в сказку</button>
 <button class="big" id="askAI" hidden>Сочинить с ИИ · для взрослых</button></dialog>

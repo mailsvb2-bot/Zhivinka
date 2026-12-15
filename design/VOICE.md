@@ -1,14 +1,17 @@
-# Голос Живинки
+# Голос Живинки 9.1
 
-Тексты живут в [books.ts](../src/books.ts). На этапе подготовки записей локально использованы [Piper ru_RU-denis-medium](https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/denis/medium) и набор данных CC0 по [карточке модели](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/denis/medium/MODEL_CARD). Файлы модели и синтезатор в приложении отсутствуют. Не отправляйте детские данные на сервисы озвучки.
+В тестовой версии все 116 фрагментов записаны локально женским голосом kseniya из [Silero Models](https://github.com/snakers4/silero-models), модель [v5_6_ru](https://models.silero.ai/models/tts/ru/v5_6_ru.pt). Авторы модели — Silero Team. Для неё авторы указывают [условия CC BY-NC](https://github.com/snakers4/silero-models#licence). Эта сборка подготовлена для некоммерческого тестирования. До коммерческого распространения проверьте права на использование или подготовьте записи с подходящими условиями.
 
-Для изменения текстов соберите TypeScript и используйте Python 3.12 в отдельном окружении. Поместите модель и одноимённый файл .onnx.json рядом вне репозитория. Сценарий проверяет оба SHA-256. Укажите только изменённые фрагменты или опустите их список для полной перезаписи. При повторном синтезе звуковая волна может отличаться.
+Книги и реплики находятся в [books.ts](../src/books.ts), развилки в [treasures.ts](../src/treasures.ts), подсказки в [prompts.ts](../src/prompts.ts). В сборку попадают только готовые дорожки. При создании записей используются заранее написанные фразы. Фотографии, имена и записи микрофона не передаются модели. Подготовка выравнивает громкость, добавляет паузы и преобразует звук в моно 16 кГц.
+
+Для пересборки используйте изолированное окружение с Python 3.12 и CPU-версией PyTorch. Поместите официальную модель вне репозитория. Сценарий проверяет SHA-256 перед загрузкой. Для частичной перезаписи перечислите ключи через пробел после пути к модели. Для полной опустите их.
 
 ```sh
 npm ci
 npm run build:web
-python3 -m pip install piper-tts==1.9.1
-python3 design/narrate.py /path/to/ru_RU-denis-medium.onnx book-star
+python3 -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+python3 -m pip install numpy scipy
+python3 design/narrate.py /path/to/v5_6_ru.pt
 npm run build:web
 node --test tests/narration.test.mjs
 ```
