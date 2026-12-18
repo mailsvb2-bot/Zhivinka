@@ -77,16 +77,24 @@ export function narrator(report:(s:State,progress:number)=>void){
         let cursor=0;
         for(const clip of clips){buffer.copyToChannel(clip,0,cursor);cursor+=clip.length}
       }
-      const node=source=ctx.createBufferSource();
+      const node=ctx.createBufferSource();
       node.buffer=buffer;
-      node.connect(ctx.destination);
       node.onended=()=>{
         if(node!==source)return;
         detach();offset=0;report('ended',1);
       };
       if(offset>=buffer.duration)offset=0;
       started=ctx.currentTime-offset;
-      node.start(0,offset);
+      try{
+        node.connect(ctx.destination);
+        node.start(0,offset);
+      }catch(error){
+        node.onended=null;
+        node.disconnect();
+        throw error;
+      }
+      // Only a started source can be stopped by cleanup or pause.
+      source=node;
       const duration=buffer.duration;
       const update=()=>report('playing',Math.min(1,(ctx.currentTime-started)/duration));
       update();tick=window.setInterval(update,200);

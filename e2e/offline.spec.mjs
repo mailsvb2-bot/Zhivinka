@@ -406,3 +406,25 @@ test('APK with speech synthesis disabled opens the silver key chest and voices t
   expect(await page.evaluate(()=>window.narrationTest.peak)).toEqual(1);
   expect(unexpected).toEqual([]);
 });
+
+test('a failed audio start can be retried offline without losing the story',async({page,context})=>{
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.evaluate(()=>{
+    const proto=AudioBufferSourceNode.prototype,start=proto.start;
+    proto.start=function(...args){
+      proto.start=start;
+      throw new DOMException('Audio device could not start', 'InvalidStateError');
+    };
+  });
+  const box=page.locator('#storyBox');
+  await page.locator('#homeStory').tap();
+  await expect(box).toHaveAttribute('data-state','error');
+  await expect(page.locator('#storyText')).toContainText('Звёздочка');
+  await expect(page.locator('#readStory')).toContainText('Повторить');
+  await page.locator('#readStory').tap();
+  await expect(box).toHaveAttribute('data-state','playing');
+  await expect.poll(()=>page.locator('#storyProgress').evaluate(el=>el.value)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

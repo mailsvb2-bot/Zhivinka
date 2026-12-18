@@ -100,9 +100,8 @@ export function narrator(report) {
                     cursor += clip.length;
                 }
             }
-            const node = source = ctx.createBufferSource();
+            const node = ctx.createBufferSource();
             node.buffer = buffer;
-            node.connect(ctx.destination);
             node.onended = () => {
                 if (node !== source)
                     return;
@@ -113,7 +112,17 @@ export function narrator(report) {
             if (offset >= buffer.duration)
                 offset = 0;
             started = ctx.currentTime - offset;
-            node.start(0, offset);
+            try {
+                node.connect(ctx.destination);
+                node.start(0, offset);
+            }
+            catch (error) {
+                node.onended = null;
+                node.disconnect();
+                throw error;
+            }
+            // Only a started source can be stopped by cleanup or pause.
+            source = node;
             const duration = buffer.duration;
             const update = () => report('playing', Math.min(1, (ctx.currentTime - started) / duration));
             update();
