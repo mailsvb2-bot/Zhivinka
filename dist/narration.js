@@ -75,6 +75,15 @@ export function narrator(report) {
         detach();
         report('paused', offset / buffer.duration);
     }
+    function fail(current) {
+        if (request !== current)
+            return;
+        current.abort();
+        request = undefined;
+        detach();
+        // A playback-device failure does not change the selected story or bookmark.
+        report('error', buffer ? offset / buffer.duration : 0);
+    }
     async function play(keys) {
         if (source) {
             pause();
@@ -82,13 +91,12 @@ export function narrator(report) {
         }
         request?.abort();
         const current = request = new AbortController();
-        report('loading', 0);
+        report('loading', buffer ? offset / buffer.duration : 0);
         // A disconnected audio device can leave resume() pending indefinitely.
         const expiry = window.setTimeout(() => {
             if (request !== current)
                 return;
-            stop();
-            report('error', 0);
+            fail(current);
             if (context?.state === 'suspended') {
                 void context.close().catch(() => { });
                 context = undefined;
@@ -141,10 +149,7 @@ export function narrator(report) {
             tick = window.setInterval(update, 200);
         }
         catch {
-            if (request === current) {
-                stop();
-                report('error', 0);
-            }
+            fail(current);
         }
         finally {
             window.clearTimeout(expiry);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {intro,promptEnd,followUp,books,threads} from '../dist/books.js';
-import {decodeVoice} from '../dist/narration.js';
+import {decodeVoice,narrator} from '../dist/narration.js';
 import {worlds} from '../dist/worlds.js';
 import {promptScripts} from '../dist/prompts.js';
 import {propScripts,suggestions,treasures} from '../dist/treasures.js';
@@ -45,4 +45,39 @@ test('every drawing and new item has three valid replies, including a chest for 
   for(const [, ,role] of Object.values(treasures))assert.ok(Object.hasOwn(actions,role));
   assert.equal(suggestions.friend[0],'chest');
   assert.equal(suggestions.key[0],'chest');
+});
+
+test('retry after a paused story loses its audio output keeps the same position',async t=>{
+  const starts=[],states=[];
+  let audio,failResume=false,fetches=0;
+  t.mock.method(globalThis,'fetch',async()=>{
+    fetches++;
+    return new Response(new Uint8Array(160000),{headers:{'Content-Type':'application/octet-stream'}});
+  });
+  const windowBefore=globalThis.window,contextBefore=globalThis.AudioContext;
+  globalThis.window={setTimeout,clearTimeout,setInterval:()=>1,clearInterval(){}};
+  globalThis.AudioContext=class {
+    currentTime=0;
+    state='running';
+    destination={};
+    constructor(){audio=this}
+    resume(){
+      if(failResume){failResume=false;return Promise.reject(Error('output unavailable'))}
+      return Promise.resolve();
+    }
+    createBuffer(){return {duration:20,copyToChannel(){}}}
+    createBufferSource(){return {connect(){},disconnect(){},stop(){},start(_when,offset){starts.push(offset)}}}
+  };
+  try{
+    const voice=narrator((state,progress)=>states.push([state,progress]));
+    await voice.play(['book-start']);audio.currentTime=5;voice.pause();
+    assert.deepEqual(states.at(-1),['paused',.25]);
+    failResume=true;await voice.play(['book-start']);
+    assert.deepEqual(states.at(-1),['error',.25]);
+    await voice.play(['book-start']);
+    assert.deepEqual(starts,[0,5]);assert.equal(fetches,1);
+    voice.stop();await voice.play(['book-next']);
+    assert.deepEqual(starts,[0,5,0]);assert.equal(fetches,2);
+    voice.stop();
+  }finally{globalThis.window=windowBefore;globalThis.AudioContext=contextBefore}
 });

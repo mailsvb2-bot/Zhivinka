@@ -480,3 +480,29 @@ for(const background of ['visibility','native'])test(`${background}: backgroundi
  expect(offsets.length).toBe(2);
  expect(offsets[1]).toBeGreaterThan(0);
 });
+
+test('retrying failed playback after a pause resumes from the bookmark offline',async({page,context})=>{
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.evaluate(()=>{
+    const p=AudioBufferSourceNode.prototype,start=p.start;
+    window.resumeOffsets=[];
+    p.start=function(...args){
+      window.resumeOffsets.push(args[1]||0);
+      if(window.resumeOffsets.length===2)throw new DOMException('Output unavailable','InvalidStateError');
+      return start.apply(this,args);
+    };
+  });
+  const box=page.locator('#storyBox'),read=page.locator('#readStory'),progress=page.locator('#storyProgress');
+  await page.locator('#homeStory').tap();
+  await expect(box).toHaveAttribute('data-state','playing');
+  const story=await page.locator('#storyText').textContent();
+  await expect.poll(()=>progress.evaluate(el=>el.value)).toBeGreaterThan(0);
+  await read.tap();await expect(box).toHaveAttribute('data-state','paused');
+  const bookmark=await progress.evaluate(el=>el.value);
+  await read.tap();await expect(box).toHaveAttribute('data-state','error');
+  expect(await progress.evaluate(el=>el.value)).toBeCloseTo(bookmark,6);
+  await read.tap();await expect(box).toHaveAttribute('data-state','playing');
+  const offsets=await page.evaluate(()=>window.resumeOffsets);
+  expect(offsets).toHaveLength(3);expect(offsets[1]).toBeGreaterThan(0);expect(offsets[2]).toBeCloseTo(offsets[1],6);
+  expect(await page.locator('#storyText').textContent()).toBe(story);
+});
