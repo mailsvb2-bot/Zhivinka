@@ -53,6 +53,7 @@ export function guide(current) {
     }, true);
     document.addEventListener('visibilitychange', () => { if (document.hidden)
         stop(); });
+    window.addEventListener('zhivinka:background', stop);
     window.addEventListener('pagehide', stop);
     return { prompt, stop };
 }

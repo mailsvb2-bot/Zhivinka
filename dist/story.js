@@ -197,14 +197,15 @@ export function storybook(actor, scene, draw, enter) {
     box.onclose = () => { if (!box.open)
         stop(); };
     window.addEventListener('pagehide', stop);
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-            if (speaking || box.dataset.state === 'loading')
-                stop();
-            else
-                voice.pause();
-        }
-    });
+    function background() {
+        if (speaking || box.dataset.state === 'loading')
+            stop();
+        else
+            voice.pause();
+    }
+    window.addEventListener('zhivinka:background', background);
+    document.addEventListener('visibilitychange', () => { if (document.hidden)
+        background(); });
     return {
         get suggested() { return waiting && current?.choice ? suggestions[current.choice] : undefined; },
         placed(role, choice = role) {

@@ -37,6 +37,7 @@ export function guide(current:()=>{mode:Game,count:number}|undefined){
     if(index>=0||target.closest('button'))stop();
   },true);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+  window.addEventListener('zhivinka:background',stop);
   window.addEventListener('pagehide',stop);
   return {prompt,stop};
 }

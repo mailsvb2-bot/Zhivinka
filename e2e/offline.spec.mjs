@@ -429,7 +429,7 @@ test('a failed audio start can be retried offline without losing the story',asyn
   expect(errors).toEqual([]);
 });
 
-test('hiding the story suspends recorded narration and restarts the same page at the saved offset',async({page,context})=>{
+for(const background of ['visibility','native'])test(`${background}: backgrounding suspends the same recorded story at its current position`,async({page,context})=>{
  await page.goto('/dist/');
  await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:15000});
  await context.setOffline(true);
@@ -442,10 +442,13 @@ test('hiding the story suspends recorded narration and restarts the same page at
  await page.locator('#homeStory').tap();
  await expect(box).toHaveAttribute('data-state','playing');
  await expect.poll(()=>page.locator('#storyProgress').evaluate(el=>el.value)).toBeGreaterThan(0);
- await page.evaluate(()=>{
-   Object.defineProperty(document,'hidden',{value:true,configurable:true});
-   document.dispatchEvent(new Event('visibilitychange'));
- });
+ await page.evaluate(mode=>{
+   if(mode==='native')window.dispatchEvent(new Event('zhivinka:background'));
+   else{
+     Object.defineProperty(document,'hidden',{value:true,configurable:true});
+     document.dispatchEvent(new Event('visibilitychange'));
+   }
+ },background);
  await expect(box).toHaveAttribute('data-state','paused');
  const title=await page.locator('#storyTitle').textContent();
  await page.evaluate(()=>{

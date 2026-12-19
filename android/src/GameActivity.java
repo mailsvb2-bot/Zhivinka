@@ -142,7 +142,15 @@ public final class GameActivity extends Activity {
                 "document.getElementById('new')?.click();return true})()",
                 result -> { if (!"true".equals(result)) finish(); });
     }
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override protected void onPause() {
+        // WebView.onPause does not suspend JavaScript/WebAudio. The existing
+        // JavaScript narration owner saves the playhead and stays paused.
+        if (PAGE.equals(web.getUrl())) {
+            web.evaluateJavascript("window.dispatchEvent(new Event('zhivinka:background'))", null);
+        }
+        web.onPause();
+        super.onPause();
+    }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onDestroy() {
         if (picker != null) picker.onReceiveValue(null);
