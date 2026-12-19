@@ -47,6 +47,15 @@ export function narrator(report:(s:State,progress:number)=>void){
     report('idle',0);
   }
   function pause(){
+    if(request){
+      // A pending resume may resolve after the app goes to the background.
+      request.abort();request=undefined;
+      if(!source){
+        if(buffer)report('paused',offset/buffer.duration);
+        else report('idle',0);
+        return;
+      }
+    }
     if(!context||!source||!buffer)return;
     offset=Math.min(buffer.duration,context.currentTime-started);
     detach();
@@ -100,7 +109,10 @@ export function narrator(report:(s:State,progress:number)=>void){
       update();tick=window.setInterval(update,200);
     }catch{
       if(request===current){stop();report('error',0)}
-    }finally{window.clearTimeout(expiry)}
+    }finally{
+      window.clearTimeout(expiry);
+      if(request===current)request=undefined;
+    }
   }
   return {play,pause,stop};
 }

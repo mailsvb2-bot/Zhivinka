@@ -198,7 +198,7 @@ export function storybook(actor, scene, draw, enter) {
         stop(); };
     window.addEventListener('pagehide', stop);
     function background() {
-        if (speaking || box.dataset.state === 'loading')
+        if (speaking)
             stop();
         else
             voice.pause();

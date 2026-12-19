@@ -143,7 +143,7 @@ export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout
   box.onclose=()=>{if(!box.open)stop()};
   window.addEventListener('pagehide',stop);
   function background(){
-    if(speaking||box.dataset.state==='loading')stop();else voice.pause();
+    if(speaking)stop();else voice.pause();
   }
   window.addEventListener('zhivinka:background',background);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)background()});

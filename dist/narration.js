@@ -57,6 +57,18 @@ export function narrator(report) {
         report('idle', 0);
     }
     function pause() {
+        if (request) {
+            // A pending resume may resolve after the app goes to the background.
+            request.abort();
+            request = undefined;
+            if (!source) {
+                if (buffer)
+                    report('paused', offset / buffer.duration);
+                else
+                    report('idle', 0);
+                return;
+            }
+        }
         if (!context || !source || !buffer)
             return;
         offset = Math.min(buffer.duration, context.currentTime - started);
@@ -136,6 +148,8 @@ export function narrator(report) {
         }
         finally {
             window.clearTimeout(expiry);
+            if (request === current)
+                request = undefined;
         }
     }
     return { play, pause, stop };

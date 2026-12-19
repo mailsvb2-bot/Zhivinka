@@ -456,6 +456,23 @@ for(const background of ['visibility','native'])test(`${background}: backgroundi
    document.dispatchEvent(new Event('visibilitychange'));
  });
  await expect(box).toHaveAttribute('data-state','paused');
+ if(background==='native'){
+   const progress=await page.locator('#storyProgress').evaluate(el=>el.value);
+   await page.evaluate(()=>{
+     const original=AudioContext.prototype.resume;
+     AudioContext.prototype.resume=function(){
+       AudioContext.prototype.resume=original;
+       return new Promise(resolve=>{window.finishResume=resolve});
+     };
+   });
+   await page.locator('#readStory').tap();
+   await expect(box).toHaveAttribute('data-state','loading');
+   await page.evaluate(()=>window.dispatchEvent(new Event('zhivinka:background')));
+   await expect(box).toHaveAttribute('data-state','paused');
+   expect(await page.locator('#storyProgress').evaluate(el=>el.value)).toBe(progress);
+   await page.evaluate(()=>window.finishResume());
+   await expect(box).toHaveAttribute('data-state','paused');
+ }
  await page.locator('#readStory').tap();
  await expect(box).toHaveAttribute('data-state','playing');
  expect(await page.locator('#storyTitle').textContent()).toBe(title);
