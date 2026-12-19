@@ -5,6 +5,7 @@ import {Script} from 'node:vm';
 const read=name=>readFileSync('dist/'+name,'utf8');
 const data=(name,mime)=>'data:'+mime+';base64,'+readFileSync('dist/'+name).toString('base64');
 const art=Object.fromEntries(readdirSync('dist/art').filter(n=>n.endsWith('.webp')).map(n=>[n.slice(0,-5),data('art/'+n,'image/webp')]));
+const clips=Object.fromEntries(readdirSync('dist/voice').filter(n=>n.endsWith('.ima')).map(n=>[n.slice(0,-4),readFileSync('dist/voice/'+n).toString('base64')]));
 const seen=new Set(),pending=new Set(),output=[];
 function bundle(name){
   if(seen.has(name))return;
@@ -16,7 +17,9 @@ function bundle(name){
       bundle(dep);return 'const {'+symbols+'}=modules["'+dep+'"];';
     })
     .replace(/^export ((?:async )?function|const) (\w+)/gm,(_,type,key)=>{names.push(key);return type+' '+key})
-    .replaceAll("'art/'+name+'.webp'",'artFiles[name]');
+    .replace(/'art\/'\s*\+\s*name\s*\+\s*'\.webp'/g,'artFiles[name]')
+    .replace('const embedded = null;',()=> 'const embedded = '+JSON.stringify(clips)+';');
+  if(name==='narration.js'&&(!src.includes('const embedded = {"')||Object.keys(clips).length===0))throw Error('Missing narration');
   if(/^(import |export )/m.test(src))throw Error('Unexpected declaration in '+name);
   output.push('modules["'+name+'"]=(()=>{\n'+src+'\nreturn {'+names.join(',')+'};})();');
   seen.add(name);pending.delete(name);

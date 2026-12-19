@@ -86,6 +86,12 @@ export function propImage(c,img,x,y,size){
 
 export function scenery(c,d,w,h,t){
   const unit=Math.min(w,h);
+  if(d.landscape){
+    const pic=d.landscape;
+    const scale=Math.min(w*.96/pic.width,h*.82/pic.height);
+    const pw=pic.width*scale,ph=pic.height*scale;
+    c.save();c.globalAlpha=.87;c.drawImage(pic,(w-pw)/2,h*.94-ph,pw,ph);c.restore();
+  }
   if(d.weather)propImage(c,d.weather,w*.32,h*.21+unit*.035*Math.sin(t),unit*.2);
   if(d.house)propImage(c,d.house,w*.5,h*.68,unit*.38);
 }

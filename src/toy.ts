@@ -1,3 +1,4 @@
+import {textureMask} from './texture.js';
 import {expandMask} from './pixels.js';
 import type {Photo,Point} from './types.js';
 type Small=ReturnType<typeof smallPhoto>;
@@ -177,6 +178,16 @@ function silhouette(small:Small,focus:Point|null=null,refine=false){
     }
     best=candidate;count=size;
     if(count>=n*.065)break;
+  }
+  // A repeated fabric pattern can enclose a large patch of background
+  // while missing the very point in the viewfinder we are selecting.
+  const missedCentre=!focus&&best&&!best[floor(h/2)*w+floor(w/2)];
+  if(count<n*.06||missedCentre){
+    const rough=textureMask(small.rgb,w,h,focus);
+    if(rough){
+      const texture=central(rough,w,h,focus||[.5,.5]);
+      if(texture&&area(texture)>Math.max(missedCentre?0:count*1.35,n*.035))return texture;
+    }
   }
   return best;
 }

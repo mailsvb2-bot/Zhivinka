@@ -435,3 +435,93 @@ li strong{display:block;color:var(--ink);font-size:1.12rem;margin-bottom:3px;-we
 #guessOptions{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #guessOptions button{font-size:.88rem;padding:5px 2px}
 @media(max-width:350px){#guessOptions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* A child can enter both activities before using a camera or reading menus. */
+#home .demo{width:min(86vw,62svh,650px);margin-top:clamp(23px,3.8svh,40px)}
+#home #dots{margin:5px auto 6px}
+#home .discover,#home .actions,#home .extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(91vw,580px);max-width:580px;gap:14px}
+#home .actions,#home .extras{margin-top:14px}
+#home .discover button,#home .actions button,#home .extras button{padding:7px;line-height:1.08;gap:8px;white-space:normal;border-radius:20px;min-height:54px;font-size:clamp(.95rem,3.9vw,1.14rem)}
+#home .discover button{min-height:68px;font-size:clamp(1.25rem,5.6vw,1.65rem);font-weight:1000}
+#home .discover svg{width:50px;height:48px;stroke-width:2.4}
+#homeStory{color:#713117;background:#ffda76;border-color:#ffc141;box-shadow:0 5px 0 #e69b32}
+#homeWorlds{color:#173e70;background:#a2ebff;border-color:#70d5ee;box-shadow:0 5px 0 #50b6d6}
+#home .extras button{background:#fffcff;color:#542a9c;min-height:48px}
+#home .extras svg{display:block;width:24px;height:24px}
+#home #offline{margin-top:18px}
+#storyBox{padding:0 22px 24px;overflow:auto;max-width:min(495px,94vw)}
+#storyBox .corner{z-index:2;width:44px;height:44px}
+.storySky{margin:0 -22px 0;height:clamp(90px,16svh,156px);display:grid;place-items:center;position:relative;background:radial-gradient(ellipse at 50% 140%,#ffb9cf 4%,#9971dc 50%,#423080 102%);border-radius:0 0 50% 50% / 0 0 19% 19%}
+.storySky i{position:absolute;color:#fff4af;font-size:1.9rem;font-style:normal;left:25%;top:20%}
+.storySky i+i{left:72%;top:50%;font-size:1.4rem}
+.storySky i+i+i{left:16%;top:58%;font-size:1.05rem}
+#storyArt{height:80%;width:46%;object-fit:contain;position:absolute}
+#storyBox[data-state=playing] #storyArt{animation:driftStory 3.8s ease-in-out alternate infinite}
+@keyframes driftStory{from{transform:translateY(-3%) rotate(-5deg)}to{transform:translateY(4%) rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){#storyBox[data-state=playing] #storyArt{animation:none}}
+#storyTitle{max-width:100%;margin:16px 0;font-size:clamp(1.2rem,5vw,1.55rem);text-wrap:balance}
+#books{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:16px}
+#books button{min-height:44px;border-radius:15px;min-width:0;padding:4px;box-shadow:none;background:#fff;border:2px solid #ecdef7}
+#books img{width:100%;height:clamp(35px,8vw,46px);object-fit:contain;pointer-events:none}
+#books button[aria-pressed=true]{border-color:#7144d2;background:#f6eeff}
+.reader{display:grid;grid-template-columns:1.22fr 1fr;gap:12px}
+#storyBox .reader button{font-size:1.16rem;padding:8px 6px;margin:0;min-height:51px}
+#storyProgress{width:98%;height:10px;accent-color:#7950d8;margin:17px auto 9px;display:block}
+#storyText,#storyCast{text-align:left;font-size:1.05rem;line-height:1.45;margin:4px 0;color:#3b2e4f;overflow-wrap:anywhere}
+#storyCastBox{padding:8px 0;color:#644090}
+#readHint:empty{display:none}
+#readHint{margin:2px 0 6px}
+@media(max-width:760px){
+  #home{padding-top:10px;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  #home .subtitle{font-size:clamp(.9rem,3.7vw,1.06rem);margin-top:11px}
+  #home .demo{width:min(85vw,51svh,530px);margin-top:24px}
+  #home #dots{margin:3px auto 4px}
+  #home .discover,#home .actions,#home .extras{gap:10px}
+  #home .discover button{min-height:62px;padding:4px}
+  #home .discover svg{width:41px;height:41px}
+  #home .actions button,#home .extras button{gap:5px;min-height:51px;padding:6px;border-radius:16px}
+  #storyBox{padding:0 14px 18px}.storySky{margin:0 -14px}
+}
+@media(max-height:730px) and (max-width:600px){
+  #home .subtitle{display:none}
+  #home .demo{width:min(76vw,44svh)}
+  #home .private{margin-top:7px}
+}
+#transfer{border-top:1px solid #e6dbf3;margin-top:18px;padding:14px 0 0}
+#transfer summary{cursor:pointer;color:#543492;font-weight:800;padding:6px}
+#transfer p{margin:8px 0;font-size:.95rem}
+.fileButton,#backupFiles a{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#4b288a;border:2px solid #dfcef7;padding:8px 10px;border-radius:20px;min-height:48px;font-weight:800;overflow:hidden}
+.fileButton:focus-within{outline:3px solid #ffa900}
+.fileButton input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#backupFiles a{margin-top:8px;color:white;background:#653bc4;text-decoration:none}
+#adventure,#familyReport{border:2px solid #e8dcff;border-radius:20px;margin-top:12px;padding:10px 12px;background:#fbf8ff}
+#adventure summary,#familyReport summary{padding:4px 0;color:#5228a0;font-weight:900;cursor:pointer}
+#adventure label{display:flex;align-items:center;justify-content:space-between;font-weight:800;gap:14px;margin:9px 0}
+#adventure select{border:1px solid #cfbce7;background:white;color:#382855;border-radius:12px;padding:8px;font:inherit;min-height:44px;min-width:0;flex:1}
+#adventure input{width:24px;height:24px;accent-color:#7449da}
+#adventure .pair button{padding:6px;font-size:.95rem}
+#adventure p,#familyReport p{font-size:.94rem;margin:10px 0 0}
+#familyScores{white-space:pre-line;text-align:left}
+#countGames,#clearWorld{margin-top:12px}
+
+/* Spoken tour, optional illustrated choices and the book-to-game shortcut. */
+#tour{position:absolute;bottom:4%;right:20%;padding:6px 9px;min-height:35px;background:#fff2bd;color:#703b0b;font-size:.86rem;gap:4px;box-shadow:0 2px 6px #30244815}
+#tour svg{width:18px;height:18px}
+#tour[aria-pressed=true],#hintVoice[data-state=playing]{background:#ffca42;color:#36204e}
+#home button.pointed{outline:4px solid #ef6691;outline-offset:3px;z-index:3}
+#playStory{background:#ffdc78;color:#6c320f;margin:8px auto 11px;min-height:48px}
+#paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px auto 15px}
+#paths button,#guessOptions button{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 2px;gap:3px;min-height:60px;font-size:.88rem;line-height:1.1;white-space:normal}
+#paths span,#guessOptions span{font-size:1.45rem;line-height:1.2}
+#guessOptions{max-height:34dvh;overflow:auto;overscroll-behavior:contain;padding:4px 3px 9px}
+#guessOptions button{width:100%}
+#propArt{font-size:clamp(42px,9vh,80px);position:relative;z-index:1}
+#propArt[data-open=true]{font-size:30px;line-height:32px;text-align:center;display:block;transform:translateY(-18px)}
+#propArt[data-open=true]::after,#propArt[data-open=true]::before{content:"";position:absolute;left:50%;box-sizing:border-box;width:92px;height:37px;background:repeating-linear-gradient(90deg,#a35433 0 10px,#ffbf3f 10px 17px,#a35433 17px 29px);border:4px solid #653119;border-radius:4px 4px 12px 12px;top:32px;transform:translateX(-50%)}
+#propArt[data-open=true]::before{top:5px;z-index:-1;background:#773b31;border:6px solid #f2ad47;border-radius:22px 22px 5px 5px;transform:translateX(-50%) rotate(-8deg)}
+@media(prefers-reduced-motion:no-preference){
+ #propArt[data-open=true]::before{animation:openLid .7s ease-out}
+ @keyframes openLid{from{transform:translate(-50%,29px)}}
+}
+@media(max-height:510px) and (orientation:landscape){#guessOptions{max-height:72dvh}#arControls.camBar{gap:6px}#arControls .round{min-height:38px;height:38px}}
+@media(max-width:355px){#tour{right:19%;font-size:0;padding:7px;gap:0}#guessOptions{grid-template-columns:repeat(3,minmax(0,1fr))}#guessOptions button{font-size:.76rem}#arControls{gap:4px}}

@@ -2,6 +2,8 @@ import {recognizer,defaultMotion} from './recognition.js';
 import {sprite} from './album.js';
 
 import {element} from './dom.js';
+import {treasures,isTreasure} from './treasures.js';
+import type {Choice,Treasure} from './treasures.js';
 import type {Cutout,Role} from './types.js';
 const $=element;
 export const actions:Record<Role,[string,string,string]>={
@@ -23,9 +25,9 @@ export const actions:Record<Role,[string,string,string]>={
   butterfly:['Бабочка','Выпустить бабочку','Бабочка замашет крыльями.'],
   fish:['Рыбка','Пустить плавать','Рыбка поплывёт рядом с друзьями.']
 };
-export function guessing(apply:(item:Cutout,role:Role)=>boolean|undefined,notice:(text:string)=>void){
+export function guessing(apply:(item:Cutout,role:Choice)=>boolean|undefined,notice:(text:string)=>void){
   const box=$<HTMLDialogElement>('guess'),book=recognizer(),forget=$('forgetShapes'),options=$('guessOptions');
-  let sample:ReturnType<typeof book.guess>|null,item:Cutout|null,role:Role;
+  let sample:ReturnType<typeof book.guess>|null,item:Cutout|null,role:Choice;
   function refresh(){
     const n=book.count;
     forget.hidden=!n;forget.textContent='Забыть примеры ('+n+')';
@@ -35,27 +37,35 @@ export function guessing(apply:(item:Cutout,role:Role)=>boolean|undefined,notice
     if(!book.clear())$('hubNote').textContent='Браузер запретил очистку примеров.';
     refresh();
   };
-  function choose(key:Role){
+  function choose(key:Choice){
     role=key;
     for(const b of options.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.role===key));
-    $('acceptGuess').textContent=actions[key][1];
-    $('guessHint').textContent=actions[key][2];
+    const prop=isTreasure(key);
+    $('learnChoice').hidden=prop||!sample?.grid;
+    $('acceptGuess').textContent=prop?'В сказку!':actions[key][1];
+    $('guessHint').textContent=prop?treasures[key][0]+' появится в игре.':actions[key][2];
   }
-  for(const [key,[name]] of Object.entries(actions)){
-    const b=document.createElement('button');
-    b.type='button';b.textContent=name;b.dataset.role=key;
-    b.onclick=()=>choose(key as Role);options.append(b);
+  const icons:Record<Role,string>={friend:'🙂',cat:'🐱',rabbit:'🐰',bear:'🐻',house:'🏠',car:'🚙',balloon:'🎈',sunny:'☀️',storm:'🌧️',food:'🍎',star:'⭐',heart:'❤️',tree:'🌳',flower:'🌷',plane:'✈️',butterfly:'🦋',fish:'🐟'};
+  function arrange(first:Treasure[]=[]){
+    options.replaceChildren();
+    const all=[...first,'chest','key','boat',...Object.keys(actions),...Object.keys(treasures)] as Choice[];
+    for(const key of new Set(all)){
+      const b=document.createElement('button'),icon=document.createElement('span');
+      icon.textContent=isTreasure(key)?treasures[key][1]:icons[key];icon.setAttribute('aria-hidden','true');
+      b.type='button';b.append(icon,isTreasure(key)?treasures[key][0]:actions[key][0]);b.dataset.role=key;
+      b.onclick=()=>choose(key);options.append(b);
+    }
   }
   $('acceptGuess').onclick=()=>{
     if(!box.open||!item||!sample)return;
     const remember=$<HTMLInputElement>('learnShape').checked;
     if(!apply(item,role)){$('guessHint').textContent='Уже 20 героев. Можно выбрать предмет.';return}
-    if(remember)notice(book.learn(sample,role)?'Запомнили на этом устройстве!':'Играем без сохранения примера');
+    if(remember&&!isTreasure(role))notice(book.learn(sample,role)?'Запомнили на этом устройстве!':'Играем без сохранения примера');
     box.close();
   };
   box.onclose=()=>{if(!box.open){item=sample=null;$('guessArt').replaceChildren();refresh()}};
   return {
-    refresh,
+    refresh,book,
     remember(hero:Cutout){
       const ok=book.learn(book.guess(hero),hero.role||'friend',hero.style);
       $('hubNote').textContent=ok?'Запомнили форму на этом устройстве!':'Не удалось сохранить пример.';
@@ -67,7 +77,8 @@ export function guessing(apply:(item:Cutout,role:Role)=>boolean|undefined,notice
       hero.role??=role||'friend';
       hero.style??=style||defaultMotion(hero.role,personal);
     },
-    offer(next:Cutout){
+    offer(next:Cutout,first?:Treasure[]){
+      arrange(first);
       item=next;sample=book.guess(next);
       $('guessTitle').textContent=sample.role?(sample.personal?'Узнаю! Это ':'Это ')+actions[sample.role][0].toLowerCase()+'?':'Что получилось?';
       $('guessArt').replaceChildren(sprite(next));

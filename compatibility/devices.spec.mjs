@@ -1,3 +1,4 @@
+import {inspectVoice} from './audio.mjs';
 import {test,expect} from '@playwright/test';
 import {origin} from './origin.mjs';
 
@@ -47,6 +48,12 @@ for(const [size,width,height] of [['phone',390,844],['tablet',1180,820]]){
 }
 
 async function drawingAndAlbum(page){
+  await inspectVoice(page,'tap');
+  await page.locator('#homeWorlds').tap();
+  await expect(page.locator('#worlds button')).toHaveCount(9);
+  await page.locator('#worlds [data-id=sea]').tap();
+  await expect(page.locator('#augmented')).toBeVisible();
+  await page.locator('#cameraBox .camBar [data-dismiss]').tap();
   await drawHouse(page);
   await page.locator('#kind').selectOption('fly');
   await page.locator('#rememberHero').tap();
@@ -56,6 +63,8 @@ async function drawingAndAlbum(page){
   await page.locator('[data-page=magic]').tap();
   await page.locator('#story').tap();
   await expect(page.locator('#storyText')).not.toBeEmpty();
+  await expect(page.locator('#storyBox')).toHaveAttribute('data-state','playing');
+  await expect.poll(()=>page.evaluate(()=>window.narrationTest.played.length)).toEqual(5);
   await page.locator('#storyBox [data-dismiss]').tap();
   await page.locator('#hub [data-dismiss]').tap();
   await page.locator('#picture').tap();

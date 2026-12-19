@@ -14,7 +14,7 @@ export async function origin(){
     const path=new URL(req.url,'http://localhost').pathname;
     const name=path==='/'?'index.html':path.slice(1);
     try{
-      if(!/^(?:(?:art|fonts)\/)?[\w-]+\.[\w]+$/.test(name))throw Error();
+      if(!/^(?:(?:art|fonts|voice)\/)?[\w-]+\.[\w]+$/.test(name))throw Error();
       const bytes=await readFile('dist/'+name);
       res.setHeader('content-type',types[extname(name)]||'application/octet-stream');
       res.setHeader('cache-control','no-store');

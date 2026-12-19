@@ -1,5 +1,10 @@
 import {surface} from './motion.js';
 
+function sameHero(a,b){
+  return a.width===b.width&&a.height===b.height&&a.name===b.name&&a.role===b.role&&
+    a.style===b.style&&a.hat===b.hat&&a.tint===b.tint&&a.toy===b.toy&&
+    a.pixels.length===b.pixels.length&&a.pixels.every((n,i)=>n===b.pixels[i]);
+}
 // Store only cutouts the user expressly saves. No camera frame or audio.
 export function shelf(action,key,value,storage=window.indexedDB){
   return new Promise((resolve,reject)=>{
@@ -15,6 +20,16 @@ export function shelf(action,key,value,storage=window.indexedDB){
         const cursor=e.target.result;if(!cursor)return;
         rows.push({key:cursor.key,...cursor.value});cursor.continue();
       };
+      else if(action==='import'){
+        const pending=value.filter((hero,i)=>!value.slice(0,i).some(other=>sameHero(hero,other)));
+        table.openCursor().onsuccess=e=>{
+          const cursor=e.target.result;
+          if(cursor){
+            for(let i=pending.length-1;i>=0;i--)if(sameHero(cursor.value,pending[i]))pending.splice(i,1);
+            if(pending.length)cursor.continue();
+          }else for(const hero of pending){table.add(hero);rows.push(hero)}
+        };
+      }
       else if(action==='save')table.add(value);
       else if(action==='delete')table.delete(key);
     };

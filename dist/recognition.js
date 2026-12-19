@@ -99,6 +99,18 @@ function distance(a, b) {
 }
 // One entry per near-identical example. Only a deliberate confirmation
 // with opt-in writes anything. Older examples expire when the limit is reached.
+export function checkExamples(input) {
+    if (!Array.isArray(input) || input.length > 32)
+        throw Error('examples');
+    return input.map(({ role, toy, grid, style }) => {
+        if (!model.roles.includes(role) || typeof toy !== 'boolean' ||
+            (style !== undefined && !['walk', 'fly', 'drive', 'swim'].includes(style)) ||
+            !Array.isArray(grid) || grid.length !== 257 ||
+            !grid.every((n, i) => Number.isFinite(n) && (i === 256 ? Math.abs(n) <= 3.21 : n >= 0 && n <= 1)))
+            throw Error('example');
+        return { role, toy, grid, style };
+    });
+}
 export function recognizer(storage = () => window.localStorage) {
     function read() {
         try {
@@ -115,6 +127,31 @@ export function recognizer(storage = () => window.localStorage) {
     }
     return {
         get count() { return read().length; },
+        examples() { return read().map(({ role, style, toy, grid }) => ({ role, style, toy: !!toy, grid })); },
+        merge(examples) {
+            if (!examples.length)
+                return true;
+            const rows = read();
+            let full = false, added = false;
+            for (const row of checkExamples(examples)) {
+                if (rows.some(r => !!r.toy === row.toy && distance(r.grid, row.grid) <= .008))
+                    continue;
+                if (rows.length === 32) {
+                    full = true;
+                    continue;
+                }
+                rows.push(row);
+                added = true;
+            }
+            try {
+                if (added)
+                    storage().setItem(key, JSON.stringify(rows));
+                return !full;
+            }
+            catch {
+                return false;
+            }
+        },
         clear() { try {
             storage().removeItem(key);
             return true;

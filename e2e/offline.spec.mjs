@@ -1,3 +1,4 @@
+import {inspectVoice} from '../compatibility/audio.mjs';
 import {execFileSync} from "node:child_process";
 import {existsSync} from "node:fs";
 import {test,expect} from '@playwright/test';
@@ -248,9 +249,9 @@ test('cold restart of a saved profile into airplane mode',async({playwright},inf
   }finally{await second.close()}
 });
 test('the signed Android package contains the standalone game and streams a valid snapshot',async({page,context})=>{
-  const apk='android/build/Zhivinka-8-Android.apk';
+  const apk='android/build/Zhivinka-9.1-Android.apk';
   test.skip(!existsSync(apk),'Build the Android preview first');
-  const html=execFileSync('unzip',['-p',apk,'assets/index.html'],{maxBuffer:12*1024*1024});
+  const html=execFileSync('unzip',['-p',apk,'assets/index.html'],{maxBuffer:18*1024*1024});
   const url='https://appassets.androidplatform.net/index.html';
   const unexpected=[];
   page.on('request',req=>{if(/^https?:/.test(req.url())&&req.url()!==url)unexpected.push(req.url())});
@@ -264,11 +265,218 @@ test('the signed Android package contains the standalone game and streams a vali
       finish(ok){window.saved.done=ok}
     };
   });
-  await page.goto(url);await ready(page);await drawHouse(page);
+  await page.goto(url);await ready(page);await inspectVoice(page);await drawHouse(page);
   await page.locator('#hub [data-dismiss]').click();
   await page.locator('#picture').click();await page.locator('#getSnapshot').click();
   await page.waitForFunction(()=>window.saved.done===true);
   expect(await page.evaluate(()=>[window.saved.mime,...Array.from(window.saved.data.slice(0,2),c=>c.charCodeAt(0))]))
     .toEqual(['image/jpeg',255,216]);
   expect(unexpected).toEqual([]);
+});
+test('album backup across separate installs preserves a learned motion and rejects partial or duplicate imports',async({page,browser})=>{
+  await page.goto('/dist/');await ready(page);await drawHouse(page);
+  await page.locator('#nickname').fill('Домик');
+  await page.locator('#kind').selectOption('fly');
+  await page.locator('#rememberHero').click();
+  await page.locator('#storeHero').click();
+  await expect(page.locator('#hubNote')).toContainText('сохранён');
+  await page.reload();await ready(page);
+  await page.locator('#openAlbum').click();
+  await page.locator('#transfer summary').click();
+  await page.locator('#backupAlbum').click();
+  const link=page.locator('#backupFiles a');
+  await expect(link).toBeVisible();
+  const file=await link.evaluate(async a=>(await fetch(a.href)).text());
+  const copy=JSON.parse(file);
+  expect(copy.body.examples).toHaveLength(1);
+  expect(copy.body.heroes).toHaveLength(1);
+  const target=await browser.newContext({viewport:{width:360,height:740}});
+  try{
+    const app=await target.newPage();
+    await app.goto('/dist/');await ready(app);await target.setOffline(true);
+    app.on('dialog',dialog=>dialog.accept());
+    await app.locator('#openAlbum').click();
+    await app.locator('#transfer summary').click();
+    const upload=async text=>app.locator('#restoreAlbum').setInputFiles({name:'zhivinka.json',mimeType:'application/json',buffer:Buffer.from(text)});
+    await upload(file);
+    await expect(app.locator('#transferNote')).toContainText('Добавлено героев — 1');
+    await expect(app.locator('#collection button').first()).toHaveText('Домик');
+    await upload(file);
+    await expect(app.locator('#transferNote')).toContainText('Добавлено героев — 0');
+    await upload(file.replace('Домик','Иное имя'));
+    await expect(app.locator('#transferNote')).toContainText('не загружена');
+    await expect(app.locator('#collection>div')).toHaveCount(1);
+    await app.reload();await ready(app);await drawHouse(app);
+    await expect(app.locator('#kind')).toHaveValue('fly');
+  }finally{await target.close()}
+});
+test('a bedtime book leads to the right playable drawing and another voiced page offline',async({page,context})=>{
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  await page.locator('[data-book=plane]').tap();
+  await page.locator('#drawStory').tap();
+  const pad=page.locator('#pad');
+  await expect(pad).toBeVisible();
+  const {x,y,width,height}=await pad.boundingBox();
+  await page.mouse.move(x+width*.2,y+height*.3);await page.mouse.down();
+  await page.mouse.move(x+width*.7,y+height*.7,{steps:10});await page.mouse.up();
+  await page.locator('#finishPen').tap();
+  await page.locator('#guessOptions [data-role="bear"]').tap();
+  await page.locator('#acceptGuess').tap();
+  await page.locator('#storyReturn').tap();
+  await expect(page.locator('#storyText')).toContainText('Мишка');
+  await expect(page.locator('#storyBox')).toHaveAttribute('data-state','playing');
+  await page.locator('#storyBox [data-dismiss]').tap();
+  await page.locator('#moreGames').tap();
+  await page.locator('[data-page=places]').tap();
+  await expect(page.locator('#worlds [data-id="sea"]')).toHaveAttribute('aria-pressed','true');
+});
+test('create a world, run a family adventure, switch back and keep only the chosen rules',async({page,context})=>{
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#guide').click();await page.locator('#familyReport summary').click();
+  await expect(page.locator('#familyScores')).toContainText('выключен');
+  await page.locator('#countGames').click();
+  await expect(page.locator('#familyScores')).toContainText('нет очков');
+  await page.locator('#helpBox .corner').click();
+  await page.locator('#homeWorlds').tap();
+  await page.locator('#drawWorld').tap();
+  const pad=page.locator('#pad');
+  const {x,y,width,height}=await pad.boundingBox();
+  await page.mouse.move(x+width*.2,y+height*.3);await page.mouse.down();
+  await page.mouse.move(x+width*.8,y+height*.7,{steps:10});await page.mouse.up();
+  await page.locator('#finishPen').tap();
+  await expect(page.locator('#status')).toContainText('частью мира');
+  await page.locator('#moreGames').tap();
+  await page.locator('#adventure summary').tap();
+  await page.locator('#lessonPlan').tap();
+  await expect(page.locator('#stageOne')).toHaveValue('size');
+  await page.locator('#familyPlan').tap();
+  await page.locator('#stageOne').selectOption('count');
+  await page.locator('#startAdventure').tap();
+  await expect(page.locator('#points')).toHaveText('🐱 1/3 · 0/3');
+  await expect(page.locator('#gameBar')).toHaveAttribute('data-active','count');
+  await page.locator('[data-game=ball]').tap();
+  await expect(page.locator('#points')).toHaveText('0 / 10');
+  await page.locator('#moreGames').tap();await page.locator('[data-page=places]').tap();
+  await page.locator('#clearWorld').tap();
+  await page.reload();await ready(page);await page.locator('#homeWorlds').tap();
+  await page.locator('[data-page=games]').tap();
+  await page.locator('#adventure summary').tap();
+  await expect(page.locator('#stageOne')).toHaveValue('count');
+  await expect(page.locator('#twoPlayers')).toBeChecked();
+});
+test('APK with speech synthesis disabled opens the silver key chest and voices the next choice',async({page,context})=>{
+  const apk='android/build/Zhivinka-9.1-Android.apk';
+  test.skip(!existsSync(apk),'Build the Android preview first');
+  const html=execFileSync('unzip',['-p',apk,'assets/index.html'],{maxBuffer:18*1024*1024});
+  const url='https://appassets.androidplatform.net/index.html';
+  const unexpected=[];
+  page.on('request',req=>{if(/^https?:/.test(req.url())&&req.url()!==url)unexpected.push(req.url())});
+  await context.setOffline(true);
+  await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
+  await page.goto(url);await ready(page);await inspectVoice(page,'tap');
+  await page.locator('#tour').tap();
+  await expect(page.locator('#homeStory')).toHaveClass(/pointed/);
+  await expect(page.locator('#tour')).toHaveAttribute('data-state','playing');
+  await page.locator('#homeStory').tap();
+  await expect(page.locator('#homeStory')).not.toHaveClass(/pointed/);
+  await page.locator('#drawStory').tap();
+  const pad=page.locator('#pad');
+  const {x,y,width,height}=await pad.boundingBox();
+  await page.mouse.move(x+width*.2,y+height*.3);await page.mouse.down();
+  await page.mouse.move(x+width*.8,y+height*.7,{steps:10});await page.mouse.up();
+  await page.locator('#finishPen').tap();
+  await expect(page.locator('#guessOptions button')).toHaveCount(41);
+  await expect(page.locator('#guessOptions [data-role="chest"]')).toBeVisible();
+  await page.locator('#guessOptions [data-role="friend"]').tap();
+  await page.locator('#acceptGuess').tap();
+  await page.locator('#storyReturn').tap();
+  await expect(page.locator('#storyText')).toContainText('серебряный ключик');
+  await expect(page.locator('#paths button').first()).toHaveText(/Сундук/);
+  await page.locator('#paths [data-prop="chest"]').tap();
+  await expect(page.locator('#storyTitle')).toHaveText('Сундук открылся!');
+  await expect(page.locator('#storyText')).toContainText('монетки');
+  await expect(page.locator('#storyBox')).toHaveAttribute('data-state','playing');
+  await expect(page.locator('#propArt')).toBeVisible();
+  await page.locator('#paths [data-prop="island"]').tap();
+  await expect(page.locator('#storyText')).toContainText('пальмой');
+  await expect(page.locator('#storyBox')).toHaveAttribute('data-state','playing');
+  await page.locator('#storyBox [data-dismiss]').tap();
+  await expect.poll(()=>page.evaluate(()=>window.narrationTest.active)).toEqual(0);
+  expect(await page.evaluate(()=>window.narrationTest.peak)).toEqual(1);
+  expect(unexpected).toEqual([]);
+});
+
+test('a failed audio start can be retried offline without losing the story',async({page,context})=>{
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.evaluate(()=>{
+    const proto=AudioBufferSourceNode.prototype,start=proto.start;
+    proto.start=function(...args){
+      proto.start=start;
+      throw new DOMException('Audio device could not start', 'InvalidStateError');
+    };
+  });
+  const box=page.locator('#storyBox');
+  await page.locator('#homeStory').tap();
+  await expect(box).toHaveAttribute('data-state','error');
+  await expect(page.locator('#storyText')).toContainText('Звёздочка');
+  await expect(page.locator('#readStory')).toContainText('Повторить');
+  await page.locator('#readStory').tap();
+  await expect(box).toHaveAttribute('data-state','playing');
+  await expect.poll(()=>page.locator('#storyProgress').evaluate(el=>el.value)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+for(const background of ['visibility','native'])test(`${background}: backgrounding suspends the same recorded story at its current position`,async({page,context})=>{
+ await page.goto('/dist/');
+ await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:15000});
+ await context.setOffline(true);
+ await page.evaluate(()=>{
+   window.starts=[];
+   const start=AudioBufferSourceNode.prototype.start;
+   AudioBufferSourceNode.prototype.start=function(...args){window.starts.push(args[1]||0);return start.apply(this,args)};
+ });
+ const box=page.locator('#storyBox');
+ await page.locator('#homeStory').tap();
+ await expect(box).toHaveAttribute('data-state','playing');
+ await expect.poll(()=>page.locator('#storyProgress').evaluate(el=>el.value)).toBeGreaterThan(0);
+ await page.evaluate(mode=>{
+   if(mode==='native')window.dispatchEvent(new Event('zhivinka:background'));
+   else{
+     Object.defineProperty(document,'hidden',{value:true,configurable:true});
+     document.dispatchEvent(new Event('visibilitychange'));
+   }
+ },background);
+ await expect(box).toHaveAttribute('data-state','paused');
+ const title=await page.locator('#storyTitle').textContent();
+ await page.evaluate(()=>{
+   delete document.hidden;
+   document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await expect(box).toHaveAttribute('data-state','paused');
+ if(background==='native'){
+   const progress=await page.locator('#storyProgress').evaluate(el=>el.value);
+   await page.evaluate(()=>{
+     const original=AudioContext.prototype.resume;
+     AudioContext.prototype.resume=function(){
+       AudioContext.prototype.resume=original;
+       return new Promise(resolve=>{window.finishResume=resolve});
+     };
+   });
+   await page.locator('#readStory').tap();
+   await expect(box).toHaveAttribute('data-state','loading');
+   await page.evaluate(()=>window.dispatchEvent(new Event('zhivinka:background')));
+   await expect(box).toHaveAttribute('data-state','paused');
+   expect(await page.locator('#storyProgress').evaluate(el=>el.value)).toBe(progress);
+   await page.evaluate(()=>window.finishResume());
+   await expect(box).toHaveAttribute('data-state','paused');
+ }
+ await page.locator('#readStory').tap();
+ await expect(box).toHaveAttribute('data-state','playing');
+ expect(await page.locator('#storyTitle').textContent()).toBe(title);
+ const offsets=await page.evaluate(()=>window.starts);
+ expect(offsets.length).toBe(2);
+ expect(offsets[1]).toBeGreaterThan(0);
 });

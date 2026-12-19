@@ -1,3 +1,4 @@
+import {intro,promptEnd} from './books.js';
 import {differentFrame} from './characters.js';
 export function command(text){
   const words=text.toLowerCase().replace(/ё/g,'е').split(/[^а-я]+/);
@@ -5,13 +6,7 @@ export function command(text){
   for(const w of words)if(verbs[w])return verbs[w];
 }
 export function tale(name,world,friend,index=0){
-  const hero=name||'Крошка';
-  const place={sea:'на дне океана',space:'у колец Сатурна',garden:'среди лиан',snow:'в снежном лесу',castle:'у замка',moon:'под луной',storm:'под дождём',sunny:'на лугу'};
-  const guest=friend||'Крошечный дракон';
-  const where=place[world]||'на краю листа';
-  if(index%3===1)return 'Как-то раз '+where+' погасли все огоньки. «Я знаю, кто нам поможет!» — говорит '+hero+'. На листе появляется крошечное солнце. «Теперь у нас целое утро в кармане!» — смеётся '+guest+'. Нарисуй своё солнце и добавь его в игру.';
-  if(index%3===2)return 'Слышишь? Это '+where+' шуршит бумажный лес. «Давай построим здесь дом», — мечтает '+hero+'. «А в окошке поселим звезду», — шепчет '+guest+'. Какого цвета будет крыша? Нарисуй домик для друзей.';
-  return 'Однажды '+where+' появился волшебный карандаш. «Нарисуем лодку?» — предлагает '+hero+'. «А давай с парусом!» — отвечает '+guest+'. Один взмах карандашом, и друзья уже плывут по радуге. Что они встретят дальше? Нарисуй это!';
+  return intro(world,index)+' '+promptEnd(index,name||undefined,friend||undefined);
 }
 export function senses(react,notify){
   let stream,audio,frame,rec,epoch=0,last=0,previous,tick=0,darkAt=0,asleep=false,watch=false;

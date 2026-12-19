@@ -34,6 +34,20 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - name: Check WebAssembly, web, server, offline scenarios and Android signing
         run: bash scripts/check.sh
+      - name: Package tested offline downloads
+        run: |
+          npm run offline
+          cp android/build/Zhivinka-9.1-Android.apk Zhivinka-9.1.apk
+          sha256sum Zhivinka-9.1.apk Zhivinka.html > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zhivinka-9.1-Android-and-HTML
+          path: |
+            Zhivinka-9.1.apk
+            Zhivinka.html
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
   devices:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -59,6 +73,14 @@ jobs:
             msedge) command -v microsoft-edge || npx playwright install msedge ;;
             *) npx playwright install --with-deps "$BROWSER" ;;
           esac
+      - name: Provide an audio output for Firefox on the headless runner
+        if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=zhivinka rate=48000
+          pactl set-default-sink zhivinka
       - name: Check phone and tablet offline
         run: npx playwright test -c playwright.devices.mjs --project="${{ matrix.browser }}"
   apple:

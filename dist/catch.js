@@ -67,7 +67,7 @@ export function touches(o, hero) {
 }
 export function catchGame(W, H, progress, random = Math.random) {
     const unit = min(W, H), targets = [], pops = [];
-    let mode = 'off', elapsed = 0, serial = 0, spawn = 0, chase = null, celebrate = progress.count >= goal ? 2.3 : 0;
+    let mode = 'off', elapsed = 0, serial = 0, spawn = 0, chase = null, celebrate = progress.count >= (progress.limit ?? goal) ? 2.3 : 0;
     let sequence = 0, miss = 0;
     function answers(set) {
         set.forEach(({ label, correct, size }, i) => targets.push({ kind: 'answer', vx: 0, vy: 0, rest: 0, floor: H, cloud: mode === 'hide', id: ++sequence, label, correct,
@@ -254,7 +254,7 @@ export function catchGame(W, H, progress, random = Math.random) {
                 chase = null;
             progress.count++;
             pops.push({ ...o, age: 0 });
-            const win = progress.count === goal;
+            const win = progress.count === (progress.limit ?? goal);
             events.push({ actor: h.id, kind: o.kind, win, ...(o.kind === "paint" ? { color: o.color } : {}) });
             if (win) {
                 celebrate = 2.3;
@@ -278,6 +278,12 @@ export function catchGame(W, H, progress, random = Math.random) {
         return { id: player.id, u: o.x / W, v: clamp((o.y + player.screen.h * .45) / H, .06, .96) };
     }
     return { choose, advance, aim, at, steer, targets, pops,
+        resetRound() {
+            progress.count = 0;
+            progress.round = 1;
+            celebrate = 0;
+            choose('off');
+        },
         feed(id, u, v) {
             const o = targets.find(t => t.id === id && t.kind === 'food');
             if (!o)
