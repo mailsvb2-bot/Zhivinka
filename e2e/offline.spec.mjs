@@ -428,3 +428,35 @@ test('a failed audio start can be retried offline without losing the story',asyn
   await expect.poll(()=>page.locator('#storyProgress').evaluate(el=>el.value)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test('hiding the story suspends recorded narration and restarts the same page at the saved offset',async({page,context})=>{
+ await page.goto('/dist/');
+ await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:15000});
+ await context.setOffline(true);
+ await page.evaluate(()=>{
+   window.starts=[];
+   const start=AudioBufferSourceNode.prototype.start;
+   AudioBufferSourceNode.prototype.start=function(...args){window.starts.push(args[1]||0);return start.apply(this,args)};
+ });
+ const box=page.locator('#storyBox');
+ await page.locator('#homeStory').tap();
+ await expect(box).toHaveAttribute('data-state','playing');
+ await expect.poll(()=>page.locator('#storyProgress').evaluate(el=>el.value)).toBeGreaterThan(0);
+ await page.evaluate(()=>{
+   Object.defineProperty(document,'hidden',{value:true,configurable:true});
+   document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await expect(box).toHaveAttribute('data-state','paused');
+ const title=await page.locator('#storyTitle').textContent();
+ await page.evaluate(()=>{
+   delete document.hidden;
+   document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await expect(box).toHaveAttribute('data-state','paused');
+ await page.locator('#readStory').tap();
+ await expect(box).toHaveAttribute('data-state','playing');
+ expect(await page.locator('#storyTitle').textContent()).toBe(title);
+ const offsets=await page.evaluate(()=>window.starts);
+ expect(offsets.length).toBe(2);
+ expect(offsets[1]).toBeGreaterThan(0);
+});
