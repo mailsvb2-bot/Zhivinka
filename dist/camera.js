@@ -235,9 +235,13 @@ export function setupCamera(receive,notify,play,editToy,openStream=options=>navi
   $('switch').onclick=()=>start(facing==='environment'?'user':'environment',false,ar.drawing);
   shutter.onclick=capture;
   modal.addEventListener('close',()=>{if(!modal.open)stop()});
-  window.addEventListener('pagehide',close);
+  function releaseHiddenCamera(){
+    // An idle camera must not reset a story opened independently from Home.
+    if(modal.open||stream||ar.drawing)close();
+  }
+  window.addEventListener('pagehide',releaseHiddenCamera);
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden&&modal.open)close();
+    if(document.hidden)releaseHiddenCamera();
   });
   document.querySelectorAll('.choose').forEach(button=>button.onclick=()=>{
     asToy=toy&&(modal.open||$('noCam').open);

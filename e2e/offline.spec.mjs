@@ -198,6 +198,19 @@ test('camera capture and automatic toy selection run with network disconnected',
   await expect(page.locator('#getSnapshot')).toHaveAttribute('href',/^(blob:|data:)/);
   expect(errors).toEqual([]);
 });
+test('a cached page still releases the active camera stream',async({page})=>{
+  await page.goto('/dist/camera-test.html');await ready(page);
+  await page.locator('#open').click();
+  await expect.poll(()=>page.locator('#video').evaluate(video=>video.srcObject?.getVideoTracks().length)).toBe(1);
+  const outcome=await page.locator('#video').evaluate(video=>{
+    const track=video.srcObject.getVideoTracks()[0];
+    const before=track.readyState;
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+    return [before,track.readyState,video.srcObject===null];
+  });
+  expect(outcome).toEqual(['live','ended',true]);
+  await expect(page.locator('#cameraBox')).not.toBeVisible();
+});
 test('camera recognises paper, keeps the cast on a blank wall and works without Wasm',async({page,context})=>{
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -429,7 +442,7 @@ test('a failed audio start can be retried offline without losing the story',asyn
   expect(errors).toEqual([]);
 });
 
-for(const background of ['visibility','native'])test(`${background}: backgrounding suspends the same recorded story at its current position`,async({page,context})=>{
+for(const background of ['visibility','native','bfcache'])test(`${background}: backgrounding suspends the same recorded story at its current position`,async({page,context})=>{
  await page.goto('/dist/');
  await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:15000});
  await context.setOffline(true);
@@ -444,6 +457,7 @@ for(const background of ['visibility','native'])test(`${background}: backgroundi
  await expect.poll(()=>page.locator('#storyProgress').evaluate(el=>el.value)).toBeGreaterThan(0);
  await page.evaluate(mode=>{
    if(mode==='native')window.dispatchEvent(new Event('zhivinka:background'));
+   else if(mode==='bfcache')window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
    else{
      Object.defineProperty(document,'hidden',{value:true,configurable:true});
      document.dispatchEvent(new Event('visibilitychange'));
@@ -451,11 +465,14 @@ for(const background of ['visibility','native'])test(`${background}: backgroundi
  },background);
  await expect(box).toHaveAttribute('data-state','paused');
  const title=await page.locator('#storyTitle').textContent();
- await page.evaluate(()=>{
+ const bookmark=await page.locator('#storyProgress').evaluate(el=>el.value);
+ await page.evaluate(mode=>{
+   if(mode==='bfcache')window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
    delete document.hidden;
    document.dispatchEvent(new Event('visibilitychange'));
- });
+ },background);
  await expect(box).toHaveAttribute('data-state','paused');
+ expect(await page.locator('#storyProgress').evaluate(el=>el.value)).toBe(bookmark);
  if(background==='native'){
    const progress=await page.locator('#storyProgress').evaluate(el=>el.value);
    await page.evaluate(()=>{

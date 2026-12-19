@@ -141,10 +141,14 @@ export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout
     if(!completed&&waiting){waiting=false;show(saved,false)}
   };
   box.onclose=()=>{if(!box.open)stop()};
-  window.addEventListener('pagehide',stop);
   function background(){
     if(speaking)stop();else voice.pause();
   }
+  window.addEventListener('pagehide',event=>{
+    // A cached page keeps its story and bookmark. Restoration is silent
+    // until the listener explicitly resumes, just like foreground return.
+    if(event.persisted)background();else stop();
+  });
   window.addEventListener('zhivinka:background',background);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)background()});
   return {
