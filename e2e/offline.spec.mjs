@@ -688,3 +688,25 @@ test('a controller change invalidates a stale offline verification and preserves
   await page.locator('#openAlbum').click();
   await expect(page.locator('#collection button').first()).toBeVisible();
 });
+
+test('regaining internet during a failed offline check retries without an extra tap',async({page,context})=>{
+  await page.goto('/dist/');await ready(page);
+  await page.evaluate(()=>{
+    const send=ServiceWorker.prototype.postMessage;
+    ServiceWorker.prototype.postMessage=function(message,ports){
+      if(message!=='verify')return send.call(this,message,ports);
+      ServiceWorker.prototype.postMessage=send;
+      window.finishInterruptedOfflineCheck=()=>ports[0].postMessage(false);
+    };
+    window.offlineOnlineEvents=0;
+    window.addEventListener('online',()=>window.offlineOnlineEvents++);
+  });
+  await context.setOffline(true);
+  await page.locator('#offline').click();
+  await page.waitForFunction(()=>typeof window.finishInterruptedOfflineCheck==='function');
+  await context.setOffline(false);
+  await page.waitForFunction(()=>window.offlineOnlineEvents===1);
+  await page.evaluate(()=>window.finishInterruptedOfflineCheck());
+  await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:5000});
+  await expect(page.locator('#retryCache')).toBeHidden();
+});

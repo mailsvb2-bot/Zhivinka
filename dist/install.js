@@ -117,17 +117,16 @@ export function offline() {
         void verify();
     };
     retry.onclick = () => void verify(true);
-    // A new controller invalidates any old success, including an in-flight reply.
-    // Let the ongoing check or repair settle, then verify the current worker once.
+    // Recheck after a controller change or when internet returns during an
+    // unfinished check. Coalesce both signals without starting a parallel repair.
+    function revalidate() { if (busy)
+        recheck = true;
+    else
+        void verify(); }
     if (!bundled && window.isSecureContext && 'serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-            if (busy)
-                recheck = true;
-            else
-                void verify();
-        });
+        navigator.serviceWorker.addEventListener('controllerchange', revalidate);
     }
     window.addEventListener('online', () => { if (!ready)
-        void verify(); });
+        revalidate(); });
     void verify();
 }
