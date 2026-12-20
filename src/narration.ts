@@ -46,6 +46,9 @@ export function narrator(report:(s:State,progress:number)=>void){
     detach();offset=0;buffer=undefined;
     report('idle',0);
   }
+  function bookmark(){
+    if(context&&buffer)offset=Math.max(0,Math.min(buffer.duration,context.currentTime-started));
+  }
   function pause(){
     if(request){
       // A pending resume may resolve after the app goes to the background.
@@ -57,7 +60,7 @@ export function narrator(report:(s:State,progress:number)=>void){
       }
     }
     if(!context||!source||!buffer)return;
-    offset=Math.min(buffer.duration,context.currentTime-started);
+    bookmark();
     detach();
     report('paused',offset/buffer.duration);
   }
@@ -69,7 +72,10 @@ export function narrator(report:(s:State,progress:number)=>void){
     report('error',buffer?offset/buffer.duration:0);
   }
   async function play(keys:string[]){
-    if(source){pause();return}
+    if(source){
+      if(context?.state!=='closed'){pause();return}
+      bookmark();detach();
+    }
     request?.abort();
     const current=request=new AbortController();
     report('loading',buffer?offset/buffer.duration:0);
@@ -113,8 +119,15 @@ export function narrator(report:(s:State,progress:number)=>void){
       // Only a started source can be stopped by cleanup or pause.
       source=node;
       const duration=buffer.duration;
-      const update=()=>report('playing',Math.min(1,(ctx.currentTime-started)/duration));
-      update();tick=window.setInterval(update,200);
+      const update=()=>{
+        if(node!==source)return;
+        if(ctx.state==='closed'){
+          // No ended event is guaranteed when the output device disappears.
+          bookmark();detach();report('error',offset/duration);return;
+        }
+        report('playing',Math.min(1,(ctx.currentTime-started)/duration));
+      };
+      tick=window.setInterval(update,200);update();
     }catch{
       fail(current);
     }finally{

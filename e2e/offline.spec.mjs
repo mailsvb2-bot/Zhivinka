@@ -578,3 +578,33 @@ test('retry opens a new audio context after device loss without losing an offlin
   expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
   expect((await page.evaluate(()=>window.storyOffsets)).at(-1)).toBeGreaterThan(0);
 });
+
+test('losing the audio device during playback offers an offline retry from the same bookmark',async({page,context})=>{
+  await page.addInitScript(()=>{
+    window.storyDevices=[];window.storyOffsets=[];
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    AudioContext.prototype.resume=function(){
+      if(!window.storyDevices.includes(this))window.storyDevices.push(this);
+      return resume.call(this);
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyOffsets.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  await expect.poll(()=>page.locator('#storyProgress').evaluate(m=>m.value)).toBeGreaterThan(0);
+  await page.evaluate(()=>window.storyDevices[0].close());
+  await expect(box).toHaveAttribute('data-state','error',{timeout:2500});
+  await expect.poll(()=>page.locator('#storyProgress').evaluate(m=>m.value)).toBeGreaterThan(0);
+  expect(await page.evaluate(()=>window.storyOffsets)).toHaveLength(1);
+  await page.locator('#readStory').tap();
+  await expect(box).toHaveAttribute('data-state','playing',{timeout:2500});
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
+  expect((await page.evaluate(()=>window.storyOffsets)).at(-1)).toBeGreaterThan(0);
+});
