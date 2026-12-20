@@ -73,7 +73,7 @@ export function narrator(report:(s:State,progress:number)=>void){
   }
   async function play(keys:string[]){
     if(source){
-      if(context?.state!=='closed'){pause();return}
+      if(context?.state==='running'){pause();return}
       bookmark();detach();
     }
     request?.abort();
@@ -121,8 +121,8 @@ export function narrator(report:(s:State,progress:number)=>void){
       const duration=buffer.duration;
       const update=()=>{
         if(node!==source)return;
-        if(ctx.state==='closed'){
-          // No ended event is guaranteed when the output device disappears.
+        if(ctx.state!=='running'){
+          // A suspended or interrupted device may never send an ended event.
           bookmark();detach();report('error',offset/duration);return;
         }
         report('playing',Math.min(1,(ctx.currentTime-started)/duration));

@@ -90,7 +90,7 @@ export function narrator(report) {
     }
     async function play(keys) {
         if (source) {
-            if (context?.state !== 'closed') {
+            if (context?.state === 'running') {
                 pause();
                 return;
             }
@@ -157,8 +157,8 @@ export function narrator(report) {
             const update = () => {
                 if (node !== source)
                     return;
-                if (ctx.state === 'closed') {
-                    // No ended event is guaranteed when the output device disappears.
+                if (ctx.state !== 'running') {
+                    // A suspended or interrupted device may never send an ended event.
                     bookmark();
                     detach();
                     report('error', offset / duration);

@@ -608,3 +608,30 @@ test('losing the audio device during playback offers an offline retry from the s
   expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
   expect((await page.evaluate(()=>window.storyOffsets)).at(-1)).toBeGreaterThan(0);
 });
+
+test('suspended output during an offline story can be resumed with a single tap',async({page,context})=>{
+  await page.addInitScript(()=>{
+    window.storyOffsets=[];
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    AudioContext.prototype.resume=function(){window.storyOutput=this;return resume.call(this);};
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyOffsets.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  await expect.poll(()=>page.locator('#storyProgress').evaluate(m=>m.value)).toBeGreaterThan(0);
+  await page.evaluate(()=>window.storyOutput.suspend());
+  await expect(box).toHaveAttribute('data-state','error',{timeout:2500});
+  expect(await page.evaluate(()=>window.storyOffsets)).toHaveLength(1);
+  await page.locator('#readStory').tap();
+  await expect(box).toHaveAttribute('data-state','playing',{timeout:2500});
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  const offsets=await page.evaluate(()=>window.storyOffsets);
+  expect(offsets).toHaveLength(2);
+  expect(offsets[1]).toBeGreaterThan(0);
+});
