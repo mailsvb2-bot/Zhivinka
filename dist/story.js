@@ -197,6 +197,7 @@ export function storybook(actor, scene, draw, enter) {
     box.onclose = () => { if (!box.open)
         stop(); };
     function background() {
+        closeAssistant();
         if (speaking)
             stop();
         else
@@ -207,8 +208,10 @@ export function storybook(actor, scene, draw, enter) {
         // until the listener explicitly resumes, just like foreground return.
         if (event.persisted)
             background();
-        else
+        else {
+            closeAssistant();
             stop();
+        }
     });
     window.addEventListener('zhivinka:background', background);
     document.addEventListener('visibilitychange', () => { if (document.hidden)

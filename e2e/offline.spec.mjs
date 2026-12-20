@@ -523,3 +523,29 @@ test('retrying failed playback after a pause resumes from the bookmark offline',
   expect(offsets).toHaveLength(3);expect(offsets[1]).toBeGreaterThan(0);expect(offsets[2]).toBeCloseTo(offsets[1],6);
   expect(await page.locator('#storyText').textContent()).toBe(story);
 });
+
+test('backgrounding cancels the adult preview and ignores late generated text',async({page})=>{
+  let started,release;
+  const generating=new Promise(resolve=>{started=resolve});
+  const providerAnswer=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/ai/**',async route=>{
+    if(route.request().url().endsWith('/providers'))return route.fulfill({json:{providers:[{id:'yandex',label:'YandexGPT'}]}});
+    started();await providerAnswer;
+    await route.fulfill({json:{text:'Позднее продолжение'}}).catch(()=>{});
+  });
+  await page.goto('/dist/');await ready(page);await drawHouse(page);
+  await page.locator('[data-page=magic]').click();await page.locator('#story').click();
+  const original=await page.locator('#storyText').textContent();
+  await page.locator('#askAI').click();await page.locator('#aiCode').fill('temporary-access-code');
+  await page.locator('#aiStory').click();await generating;
+  try{
+    await page.evaluate(()=>window.dispatchEvent(new Event('zhivinka:background')));
+    await expect(page.locator('#assistantBox')).not.toBeVisible({timeout:1500});
+    await expect(page.locator('#aiCode')).toHaveValue('');
+  }finally{release();}
+  await expect(page.locator('#storyBox')).toBeVisible();
+  await expect(page.locator('#storyText')).toHaveText(original);
+  await page.locator('#askAI').click();
+  await expect(page.locator('#aiAccept')).toBeHidden();
+  await expect(page.locator('#aiPreview')).not.toContainText('Позднее продолжение');
+});
