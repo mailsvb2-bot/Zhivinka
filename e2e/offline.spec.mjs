@@ -636,6 +636,38 @@ test('suspended output during an offline story can be resumed with a single tap'
   expect(offsets[1]).toBeGreaterThan(0);
 });
 
+test('a frozen audio clock offers an offline retry from the same story position',async({page,context})=>{
+  await page.addInitScript(()=>{
+    window.storyDevices=[];window.storyOffsets=[];
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    AudioContext.prototype.resume=function(){
+      if(!window.storyDevices.includes(this))window.storyDevices.push(this);
+      return resume.call(this);
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyOffsets.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  await expect.poll(()=>page.locator('#storyProgress').evaluate(m=>m.value)).toBeGreaterThan(0);
+  await page.evaluate(()=>{
+    const device=window.storyDevices[0],last=device.currentTime;
+    Object.defineProperty(device,'currentTime',{get:()=>last});
+  });
+  await expect(box).toHaveAttribute('data-state','error',{timeout:4500});
+  expect(await page.evaluate(()=>window.storyOffsets)).toHaveLength(1);
+  await page.locator('#readStory').tap();
+  await expect(box).toHaveAttribute('data-state','playing',{timeout:2500});
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
+  expect((await page.evaluate(()=>window.storyOffsets)).at(-1)).toBeGreaterThan(0);
+});
+
 test('late offline installation is recognized without asking the user to download again',async({page,context})=>{
   await page.addInitScript(()=>{
     const realTimeout=window.setTimeout.bind(window);

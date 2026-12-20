@@ -88,8 +88,8 @@ export function narrator(report) {
         // A playback-device failure does not change the selected story or bookmark.
         report('error', buffer ? offset / buffer.duration : 0);
     }
-    function retireStuckOutput(device) {
-        if (!device || device !== context || device.state === 'running')
+    function retireStuckOutput(device, clockFrozen = false) {
+        if (!device || device !== context || device.state === 'running' && !clockFrozen)
             return;
         context = undefined;
         if (device.state !== 'closed')
@@ -161,6 +161,7 @@ export function narrator(report) {
             // Only a started source can be stopped by cleanup or pause.
             source = node;
             const duration = buffer.duration;
+            let previousAudio = ctx.currentTime, previousPoll = performance.now(), stationaryFor = 0;
             const update = () => {
                 if (node !== source)
                     return;
@@ -171,7 +172,20 @@ export function narrator(report) {
                     report('error', offset / duration);
                     return;
                 }
-                report('playing', Math.min(1, (ctx.currentTime - started) / duration));
+                const audioTime = ctx.currentTime, wallTime = performance.now(), elapsed = wallTime - previousPoll;
+                // A foreground output can stay nominally running while its media clock
+                // stops. Count consecutive observations, not time when JS was suspended.
+                stationaryFor = audioTime > previousAudio || elapsed > 1000 || globalThis.document?.hidden ? 0 : stationaryFor + elapsed;
+                previousAudio = audioTime;
+                previousPoll = wallTime;
+                if (stationaryFor >= 2000) {
+                    bookmark();
+                    detach();
+                    retireStuckOutput(ctx, true);
+                    report('error', offset / duration);
+                    return;
+                }
+                report('playing', Math.min(1, (audioTime - started) / duration));
             };
             tick = window.setInterval(update, 200);
             update();
