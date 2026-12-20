@@ -81,3 +81,40 @@ test('retry after a paused story loses its audio output keeps the same position'
     voice.stop();
   }finally{globalThis.window=windowBefore;globalThis.AudioContext=contextBefore}
 });
+
+test('retry replaces a timed-out interrupted audio device without losing the story',async t=>{
+  const starts=[],states=[];
+  let audio,created=0,fetches=0,expire,release;
+  t.mock.method(globalThis,'fetch',async()=>{
+    fetches++;
+    return new Response(new Uint8Array(160000),{headers:{'Content-Type':'application/octet-stream'}});
+  });
+  const windowBefore=globalThis.window,contextBefore=globalThis.AudioContext;
+  globalThis.window={setTimeout:fn=>{expire=fn;return 1},clearTimeout(){},setInterval:()=>1,clearInterval(){}};
+  globalThis.AudioContext=class {
+    currentTime=0;
+    state='running';
+    destination={};
+    constructor(){audio=this;created++}
+    resume(){
+      if(this.state==='interrupted')return new Promise(resolve=>{release=resolve});
+      return Promise.resolve();
+    }
+    close(){this.state='closed';return Promise.resolve()}
+    createBuffer(){return {duration:20,copyToChannel(){}}}
+    createBufferSource(){return {connect(){},disconnect(){},stop(){},start(_when,offset){starts.push(offset)}}}
+  };
+  try{
+    const voice=narrator((state,progress)=>states.push([state,progress]));
+    await voice.play(['book-start']);const old=audio;
+    old.currentTime=5;voice.pause();old.state='interrupted';
+    const pending=voice.play(['book-start']);
+    assert.deepEqual(states.at(-1),['loading',.25]);expire();
+    assert.deepEqual(states.at(-1),['error',.25]);assert.equal(old.state,'closed');
+    await voice.play(['book-start']);
+    assert.equal(created,2);assert.equal(fetches,1);assert.deepEqual(starts,[0,5]);
+    release();await pending;
+    assert.deepEqual(starts,[0,5],"retired output cannot start another source");
+    assert.deepEqual(states.at(-1),['playing',.25]);voice.stop();
+  }finally{globalThis.window=windowBefore;globalThis.AudioContext=contextBefore}
+});

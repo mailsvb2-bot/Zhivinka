@@ -88,6 +88,13 @@ export function narrator(report) {
         // A playback-device failure does not change the selected story or bookmark.
         report('error', buffer ? offset / buffer.duration : 0);
     }
+    function retireStuckOutput(device) {
+        if (!device || device !== context || device.state === 'running')
+            return;
+        context = undefined;
+        if (device.state !== 'closed')
+            void device.close().catch(() => { });
+    }
     async function play(keys) {
         if (source) {
             if (context?.state === 'running') {
@@ -99,29 +106,29 @@ export function narrator(report) {
         }
         request?.abort();
         const current = request = new AbortController();
+        let opening;
         report('loading', buffer ? offset / buffer.duration : 0);
         // A disconnected audio device can leave resume() pending indefinitely.
         const expiry = window.setTimeout(() => {
             if (request !== current)
                 return;
+            retireStuckOutput(opening);
             fail(current);
-            if (context?.state === 'suspended') {
-                void context.close().catch(() => { });
-                context = undefined;
-            }
         }, 9000);
         try {
             // Unlock synchronously in the original tap, before any fetch.
             // A closed device graph cannot be resumed; the decoded story and offset remain valid.
             if (!context || context.state === 'closed')
                 context = new AudioContext();
-            const ctx = context;
+            const ctx = opening = context;
             const ready = ctx.resume();
             const [clips] = await Promise.all([
                 buffer ? Promise.resolve([]) : Promise.all(keys.map(id => loadClip(id, current.signal))), ready
             ]);
             if (request !== current)
                 return;
+            if (ctx.state !== 'running')
+                throw Error('audio output unavailable');
             if (!buffer) {
                 buffer = ctx.createBuffer(1, clips.reduce((n, clip) => n + clip.length, 0), 16000);
                 let cursor = 0;
@@ -170,7 +177,10 @@ export function narrator(report) {
             update();
         }
         catch {
-            fail(current);
+            if (request === current) {
+                retireStuckOutput(opening);
+                fail(current);
+            }
         }
         finally {
             window.clearTimeout(expiry);
