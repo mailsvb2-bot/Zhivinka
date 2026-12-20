@@ -635,3 +635,22 @@ test('suspended output during an offline story can be resumed with a single tap'
   expect(offsets).toHaveLength(2);
   expect(offsets[1]).toBeGreaterThan(0);
 });
+
+test('late offline installation is recognized without asking the user to download again',async({page,context})=>{
+  await page.addInitScript(()=>{
+    const realTimeout=window.setTimeout.bind(window);
+    window.setTimeout=(callback,delay,...args)=>realTimeout(callback,delay===25000?300:delay,...args);
+    const worker=navigator.serviceWorker;
+    const register=worker.register.bind(worker);
+    const release=new Promise(resolve=>{window.releaseOfflineInstall=resolve});
+    worker.register=async(...args)=>{await release;return register(...args)};
+  });
+  await page.goto('/dist/');
+  await expect(page.locator('#offlineState')).toHaveText(/Загрузка не завершена/);
+  await page.evaluate(()=>window.releaseOfflineInstall());
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:35000});
+  await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:35000});
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:15000});
+});

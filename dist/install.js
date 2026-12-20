@@ -110,6 +110,12 @@ export function offline() {
         void verify();
     };
     retry.onclick = () => void verify(true);
+    // A slow first download may activate after the initial check times out.
+    // Reuse the same integrity check rather than requiring a second download.
+    if (!bundled && window.isSecureContext && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('controllerchange', () => { if (!ready)
+            void verify(); });
+    }
     window.addEventListener('online', () => { if (!ready)
         void verify(); });
     void verify();
