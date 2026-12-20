@@ -130,7 +130,10 @@ export function narrator(report:(s:State,progress:number)=>void){
         if(node!==source)return;
         if(ctx.state!=='running'){
           // A suspended or interrupted device may never send an ended event.
-          bookmark();detach();report('error',offset/duration);return;
+          // An interrupted active device can leave resume() hanging on the
+          // old graph. Release it here so the next tap opens an output while
+          // it still owns the gesture, using the same decoded story and offset.
+          bookmark();detach();retireStuckOutput(ctx);report('error',offset/duration);return;
         }
         const audioTime=ctx.currentTime,wallTime=performance.now(),elapsed=wallTime-previousPoll;
         // A foreground output can stay nominally running while its media clock

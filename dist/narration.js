@@ -167,8 +167,12 @@ export function narrator(report) {
                     return;
                 if (ctx.state !== 'running') {
                     // A suspended or interrupted device may never send an ended event.
+                    // An interrupted active device can leave resume() hanging on the
+                    // old graph. Release it here so the next tap opens an output while
+                    // it still owns the gesture, using the same decoded story and offset.
                     bookmark();
                     detach();
+                    retireStuckOutput(ctx);
                     report('error', offset / duration);
                     return;
                 }
