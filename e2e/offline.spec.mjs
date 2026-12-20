@@ -654,3 +654,37 @@ test('late offline installation is recognized without asking the user to downloa
   await page.reload();
   await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:15000});
 });
+
+test('a controller change invalidates a stale offline verification and preserves the album',async({page})=>{
+  await page.goto('/dist/');await ready(page);
+  await drawHouse(page);
+  await page.locator('#storeHero').click();
+  await expect(page.locator('#hubNote')).toContainText('сохранён');
+  await page.reload();await ready(page);
+  await page.evaluate(()=>{
+    const send=ServiceWorker.prototype.postMessage;
+    ServiceWorker.prototype.postMessage=function(message,ports){
+      if(message!=='verify')return send.call(this,message,ports);
+      ServiceWorker.prototype.postMessage=send;
+      window.finishOldCheck=()=>ports[0].postMessage(true);
+    };
+  });
+  await page.locator('#offline').click();
+  await page.waitForFunction(()=>typeof window.finishOldCheck==='function');
+  const size=await modelState(page,'delete');
+  expect(size).toBeGreaterThan(7);
+  await page.evaluate(()=>{
+    // Browser lifecycle boundary: the old worker's in-flight result cannot
+    // authorize readiness for a different controller.
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    window.finishOldCheck();
+  });
+  const retry=page.locator('#retryCache');
+  await expect(retry).toBeVisible();
+  await expect(page.locator('#offline')).not.toHaveAttribute('data-ready','');
+  await retry.click();await ready(page);
+  expect(await modelState(page)).toBe(size);
+  await page.reload();await ready(page);
+  await page.locator('#openAlbum').click();
+  await expect(page.locator('#collection button').first()).toBeVisible();
+});

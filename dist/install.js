@@ -12,7 +12,7 @@ export function offline() {
     const box = element('offlineBox'), hint = element('installHint');
     const install = element('install'), retry = element('retryCache');
     const bundled = !!document.querySelector('meta[name=zhivinka-standalone]');
-    let event, busy = false, ready = false;
+    let event, busy = false, ready = false, recheck = false;
     const installed = () => matchMedia('(display-mode: standalone)').matches ||
         navigator.standalone;
     function instructions() {
@@ -92,15 +92,22 @@ export function offline() {
             ]);
             if (!worker || !await check(worker, repair))
                 throw Error();
-            status(true, 'Игра, картинки и модель проверены. Можно играть без интернета.');
+            if (!recheck)
+                status(true, 'Игра, картинки и модель проверены. Можно играть без интернета.');
         }
         catch {
-            status(false, 'Загрузка не завершена. Проверьте интернет и свободное место, затем скачайте игру заново.');
-            retry.hidden = false;
+            if (!recheck) {
+                status(false, 'Загрузка не завершена. Проверьте интернет и свободное место, затем скачайте игру заново.');
+                retry.hidden = false;
+            }
         }
         finally {
             clearTimeout(timer);
             busy = false;
+            if (recheck) {
+                recheck = false;
+                void verify();
+            }
         }
     }
     offline.onclick = () => {
@@ -110,11 +117,15 @@ export function offline() {
         void verify();
     };
     retry.onclick = () => void verify(true);
-    // A slow first download may activate after the initial check times out.
-    // Reuse the same integrity check rather than requiring a second download.
+    // A new controller invalidates any old success, including an in-flight reply.
+    // Let the ongoing check or repair settle, then verify the current worker once.
     if (!bundled && window.isSecureContext && 'serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('controllerchange', () => { if (!ready)
-            void verify(); });
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (busy)
+                recheck = true;
+            else
+                void verify();
+        });
     }
     window.addEventListener('online', () => { if (!ready)
         void verify(); });
