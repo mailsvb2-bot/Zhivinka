@@ -549,3 +549,32 @@ test('backgrounding cancels the adult preview and ignores late generated text',a
   await expect(page.locator('#aiAccept')).toBeHidden();
   await expect(page.locator('#aiPreview')).not.toContainText('Позднее продолжение');
 });
+
+test('retry opens a new audio context after device loss without losing an offline bookmark',async({page,context})=>{
+  await page.addInitScript(()=>{
+    window.storyDevices=[];window.storyOffsets=[];
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    AudioContext.prototype.resume=function(){
+      if(!window.storyDevices.includes(this))window.storyDevices.push(this);
+      return resume.call(this);
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyOffsets.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  await expect.poll(()=>page.locator('#storyProgress').evaluate(m=>m.value)).toBeGreaterThan(0);
+  await page.locator('#readStory').tap();
+  await expect(box).toHaveAttribute('data-state','paused');
+  const title=await page.locator('#storyTitle').textContent();
+  await page.evaluate(()=>window.storyDevices[0].close());
+  await page.locator('#readStory').tap();
+  await expect(box).toHaveAttribute('data-state','playing',{timeout:2500});
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
+  expect((await page.evaluate(()=>window.storyOffsets)).at(-1)).toBeGreaterThan(0);
+});

@@ -104,7 +104,9 @@ export function narrator(report) {
         }, 9000);
         try {
             // Unlock synchronously in the original tap, before any fetch.
-            context ??= new AudioContext();
+            // A closed device graph cannot be resumed; the decoded story and offset remain valid.
+            if (!context || context.state === 'closed')
+                context = new AudioContext();
             const ctx = context;
             const ready = ctx.resume();
             const [clips] = await Promise.all([
