@@ -96,6 +96,10 @@ export function narrator(report) {
             void device.close().catch(() => { });
     }
     async function play(keys) {
+        // The story owner calls stop before switching stories; a repeat tap
+        // while this story loads must not invalidate its original gesture or fetch.
+        if (request)
+            return;
         if (source) {
             if (context?.state === 'running') {
                 pause();
@@ -104,7 +108,6 @@ export function narrator(report) {
             bookmark();
             detach();
         }
-        request?.abort();
         const current = request = new AbortController();
         let opening, outputReady = false;
         report('loading', buffer ? offset / buffer.duration : 0);

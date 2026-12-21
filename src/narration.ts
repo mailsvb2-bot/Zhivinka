@@ -77,11 +77,13 @@ export function narrator(report:(s:State,progress:number)=>void){
     if(device.state!=='closed')void device.close().catch(()=>{});
   }
   async function play(keys:string[]){
+    // The story owner calls stop before switching stories; a repeat tap
+    // while this story loads must not invalidate its original gesture or fetch.
+    if(request)return;
     if(source){
       if(context?.state==='running'){pause();return}
       bookmark();detach();
     }
-    request?.abort();
     const current=request=new AbortController();
     let opening:AudioContext|undefined,outputReady=false;
     report('loading',buffer?offset/buffer.duration:0);

@@ -677,6 +677,35 @@ test('one offline retry restores the story when the suspended output can no long
   await expect.poll(position).toBeGreaterThan(before);
 });
 
+test('repeated taps do not restart an offline story while the audio output opens',async({page,context})=>{
+  await page.addInitScript(()=>{
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    window.unlockCalls=0;window.storyCalls=[];
+    AudioContext.prototype.resume=function(){
+      window.unlockCalls++;
+      return new Promise(resolve=>{(window.releaseUnlocks??=[]).push(()=>resume.call(this).then(resolve))});
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyCalls.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','loading');
+  const title=await page.locator('#storyTitle').textContent();
+  await page.locator('#readStory').tap();
+  await page.locator('#readStory').tap();
+  expect(await page.evaluate(()=>window.unlockCalls)).toBe(1);
+  await page.evaluate(()=>window.releaseUnlocks.forEach(release=>release()));
+  await expect(box).toHaveAttribute('data-state','playing');
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyCalls)).toEqual([0]);
+  await page.getByRole('button',{name:'Пауза'}).tap();
+  await expect(box).toHaveAttribute('data-state','paused');
+});
+
 test('a stuck unlock on a running output recovers the same offline bookmark',async({page,context})=>{
   await page.addInitScript(()=>{
     window.storyDevices=[];window.storyOffsets=[];
