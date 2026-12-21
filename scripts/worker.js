@@ -56,13 +56,26 @@ async function verifyAll(urls=Array.from(assets.keys())){
   const entries=await transact('readonly',store=>urls.map(url=>store.get([revision,url])));
   return Promise.all(urls.map((url,i)=>verify(entries[i],url)));
 }
-async function populate(){
-  // No writes until the entire release has passed its digest checks.
+// Installation, navigation repair and open tabs ask for the same verified
+// revision. Share the download and commit, not the caller's reply channel.
+let population;
+function populate(){
+  if(!population)population=downloadRelease().finally(()=>{population=undefined});
+  return population;
+}
+async function downloadRelease(){
+  // No writes until the entire release has passed its digest checks. After
+  // a fault, let existing fetches settle before a retry can start.
   const queue=Array.from(assets.keys()),entries=[];
+  let failed=false;
   async function fill(){
-    for(let url;(url=queue.shift());)entries.push(await download(url));
+    try{
+      for(let url;!failed&&(url=queue.shift());)entries.push(await download(url));
+    }catch(error){failed=true;throw error}
   }
-  await Promise.all(Array.from({length:5},fill));
+  const results=await Promise.allSettled(Array.from({length:5},fill));
+  const failure=results.find(result=>result.status==='rejected');
+  if(failure)throw failure.reason;
   await transact('readwrite',store=>{
     for(const entry of entries)store.put(entry,[revision,entry.url]);
   });
