@@ -962,6 +962,50 @@ test('a story cut short by its output retries from the same offline bookmark',as
   await expect.poll(position).toBeGreaterThan(before);
 });
 
+test('pause during an output interruption stays paused and the next tap resumes offline',async({page,context})=>{
+  await page.addInitScript(()=>{
+    const interval=window.setInterval.bind(window);
+    window.setInterval=(callback,delay,...args)=>interval((...values)=>{
+      if(delay!==200||!window.holdStoryPoll)callback(...values);
+    },delay,...args);
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    window.storyDevices=[];window.storyStarts=[];
+    AudioContext.prototype.resume=function(){
+      if(!window.storyDevices.includes(this))window.storyDevices.push(this);
+      if(this===window.interruptedStoryOutput)return new Promise(()=>{});
+      return resume.call(this);
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyStarts.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  const position=()=>page.locator('#storyProgress').evaluate(m=>m.value);
+  await expect.poll(position).toBeGreaterThan(.015);
+  const before=await position();
+  await page.evaluate(async()=>{
+    window.holdStoryPoll=true;
+    window.interruptedStoryOutput=window.storyDevices[0];
+    await window.interruptedStoryOutput.suspend();
+  });
+  await page.getByRole('button',{name:'Пауза'}).tap();
+  await expect(box).toHaveAttribute('data-state','paused',{timeout:1500});
+  expect(await position()).toBeGreaterThanOrEqual(before);
+  expect(await page.evaluate(()=>window.storyStarts)).toHaveLength(1);
+  await page.evaluate(()=>{window.holdStoryPoll=false});
+  await page.getByRole('button',{name:'Дальше'}).tap();
+  await expect(box).toHaveAttribute('data-state','playing',{timeout:2000});
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
+  expect((await page.evaluate(()=>window.storyStarts)).at(-1)).toBeGreaterThan(0);
+  await expect.poll(position).toBeGreaterThan(before);
+});
+
 test('a reset output clock can retry the same story offline without losing its place',async({page,context})=>{
   await page.addInitScript(()=>{
     const clock=Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'currentTime');

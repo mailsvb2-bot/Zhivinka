@@ -71,8 +71,12 @@ export function narrator(report:(s:State,progress:number)=>void){
       return;
     }
     if(!context||!source||!buffer)return;
+    const device=context;
     bookmark();
     detach();
+    // An interrupted device can hang on the next resume. The user's
+    // pause still pauses, and the next tap opens a fresh graph if needed.
+    retireStuckOutput(device);
     report('paused',offset/buffer.duration);
   }
   function fail(current:PlaybackRequest){
@@ -91,10 +95,7 @@ export function narrator(report:(s:State,progress:number)=>void){
     // The story owner calls stop before switching stories; a repeat tap
     // while this story loads must not invalidate its original gesture or fetch.
     if(request)return;
-    if(source){
-      if(context?.state==='running'){pause();return}
-      bookmark();detach();
-    }
+    if(source){pause();return}
     const current:PlaybackRequest={controller:new AbortController(),outputReady:false};
     request=current;
     report('loading',buffer?offset/buffer.duration:0);

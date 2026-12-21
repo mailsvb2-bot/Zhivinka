@@ -86,8 +86,12 @@ export function narrator(report) {
         }
         if (!context || !source || !buffer)
             return;
+        const device = context;
         bookmark();
         detach();
+        // An interrupted device can hang on the next resume. The user's
+        // pause still pauses, and the next tap opens a fresh graph if needed.
+        retireStuckOutput(device);
         report('paused', offset / buffer.duration);
     }
     function fail(current) {
@@ -112,12 +116,8 @@ export function narrator(report) {
         if (request)
             return;
         if (source) {
-            if (context?.state === 'running') {
-                pause();
-                return;
-            }
-            bookmark();
-            detach();
+            pause();
+            return;
         }
         const current = { controller: new AbortController(), outputReady: false };
         request = current;
