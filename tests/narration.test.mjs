@@ -65,6 +65,7 @@ test('retry after a paused story loses its audio output keeps the same position'
       if(failResume){failResume=false;return Promise.reject(Error('output unavailable'))}
       return Promise.resolve();
     }
+    close(){this.state='closed';return Promise.resolve()}
     createBuffer(){return {duration:20,copyToChannel(){}}}
     createBufferSource(){return {connect(){},disconnect(){},stop(){},start(_when,offset){starts.push(offset)}}}
   };
@@ -72,9 +73,10 @@ test('retry after a paused story loses its audio output keeps the same position'
     const voice=narrator((state,progress)=>states.push([state,progress]));
     await voice.play(['book-start']);audio.currentTime=5;voice.pause();
     assert.deepEqual(states.at(-1),['paused',.25]);
-    failResume=true;await voice.play(['book-start']);
+    const failed=audio;failResume=true;await voice.play(['book-start']);
     assert.deepEqual(states.at(-1),['error',.25]);
     await voice.play(['book-start']);
+    assert.notEqual(audio,failed);assert.equal(failed.state,'closed');
     assert.deepEqual(starts,[0,5]);assert.equal(fetches,1);
     voice.stop();await voice.play(['book-next']);
     assert.deepEqual(starts,[0,5,0]);assert.equal(fetches,2);

@@ -677,6 +677,47 @@ test('one offline retry restores the story when the suspended output can no long
   await expect.poll(position).toBeGreaterThan(before);
 });
 
+test('a stuck unlock on a running output recovers the same offline bookmark',async({page,context})=>{
+  await page.addInitScript(()=>{
+    window.storyDevices=[];window.storyOffsets=[];
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    const schedule=window.setTimeout.bind(window);
+    window.setTimeout=(callback,delay,...args)=>schedule(callback,delay===9000?300:delay,...args);
+    AudioContext.prototype.resume=function(){
+      if(!window.storyDevices.includes(this))window.storyDevices.push(this);
+      if(this===window.failedStoryOutput)return new Promise(()=>{});
+      return resume.call(this);
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyOffsets.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  const position=()=>page.locator('#storyProgress').evaluate(m=>m.value);
+  await expect.poll(position).toBeGreaterThan(.015);
+  await page.getByRole('button',{name:'Пауза'}).tap();
+  const before=await position();
+  expect(await page.evaluate(()=>{
+    window.failedStoryOutput=window.storyDevices[0];
+    return window.failedStoryOutput.state;
+  })).toBe('running');
+  await page.getByRole('button',{name:'Дальше'}).tap();
+  await expect(box).toHaveAttribute('data-state','error');
+  expect(await position()).toBe(before);
+  expect(await page.evaluate(()=>window.storyOffsets)).toHaveLength(1);
+  await page.getByRole('button',{name:'Повторить'}).tap();
+  await expect(box).toHaveAttribute('data-state','playing',{timeout:2500});
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
+  expect((await page.evaluate(()=>window.storyOffsets)).at(-1)).toBeGreaterThan(0);
+  await expect.poll(position).toBeGreaterThan(before);
+});
+
 test('a frozen audio clock offers an offline retry from the same story position',async({page,context})=>{
   await page.addInitScript(()=>{
     window.storyDevices=[];window.storyOffsets=[];

@@ -106,13 +106,13 @@ export function narrator(report) {
         }
         request?.abort();
         const current = request = new AbortController();
-        let opening;
+        let opening, outputReady = false;
         report('loading', buffer ? offset / buffer.duration : 0);
         // A disconnected audio device can leave resume() pending indefinitely.
         const expiry = window.setTimeout(() => {
             if (request !== current)
                 return;
-            retireStuckOutput(opening);
+            retireStuckOutput(opening, !outputReady);
             fail(current);
         }, 9000);
         try {
@@ -121,7 +121,11 @@ export function narrator(report) {
             if (!context || context.state === 'closed')
                 context = new AudioContext();
             const ctx = opening = context;
-            const ready = ctx.resume();
+            const ready = ctx.resume().then(() => {
+                if (ctx.state !== 'running')
+                    throw Error('audio output unavailable');
+                outputReady = true;
+            });
             const [clips] = await Promise.all([
                 buffer ? Promise.resolve([]) : Promise.all(keys.map(id => loadClip(id, current.signal))), ready
             ]);
@@ -199,7 +203,7 @@ export function narrator(report) {
         }
         catch {
             if (request === current) {
-                retireStuckOutput(opening);
+                retireStuckOutput(opening, !outputReady);
                 fail(current);
             }
         }

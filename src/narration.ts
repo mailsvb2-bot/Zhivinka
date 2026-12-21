@@ -83,19 +83,22 @@ export function narrator(report:(s:State,progress:number)=>void){
     }
     request?.abort();
     const current=request=new AbortController();
-    let opening:AudioContext|undefined;
+    let opening:AudioContext|undefined,outputReady=false;
     report('loading',buffer?offset/buffer.duration:0);
     // A disconnected audio device can leave resume() pending indefinitely.
     const expiry=window.setTimeout(()=>{
       if(request!==current)return;
-      retireStuckOutput(opening);fail(current);
+      retireStuckOutput(opening,!outputReady);fail(current);
     },9000);
     try{
       // Unlock synchronously in the original tap, before any fetch.
       // A closed device graph cannot be resumed; the decoded story and offset remain valid.
       if(!context||context.state==='closed')context=new AudioContext();
       const ctx=opening=context;
-      const ready=ctx.resume();
+      const ready=ctx.resume().then(()=>{
+        if(ctx.state!=='running')throw Error('audio output unavailable');
+        outputReady=true;
+      });
       const [clips]=await Promise.all([
         buffer?Promise.resolve([]):Promise.all(keys.map(id=>loadClip(id,current.signal))),ready
       ]);
@@ -150,7 +153,7 @@ export function narrator(report:(s:State,progress:number)=>void){
       };
       tick=window.setInterval(update,200);update();
     }catch{
-      if(request===current){retireStuckOutput(opening);fail(current)}
+      if(request===current){retireStuckOutput(opening,!outputReady);fail(current)}
     }finally{
       window.clearTimeout(expiry);
       if(request===current)request=undefined;
