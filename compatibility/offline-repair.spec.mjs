@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {expect,test} from '@playwright/test';
 
-test('two tabs share one verified repair and can reopen offline',async({page,context})=>{
+test('two tabs share one verified repair and can reopen offline',async({playwright,browserName},info)=>{
   const assets={
     'index.html':`<!doctype html><meta charset="utf-8"><button id="offline"><span id="offlineLabel">Играть без интернета</span></button>
       <dialog id="offlineBox"><p id="offlineState"></p><p id="installHint"></p><button id="install">Установить</button>
@@ -30,7 +30,20 @@ test('two tabs share one verified repair and can reopen offline',async({page,con
   });
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
+  let context;
+  const disconnect=async()=>{
+    if(!server.listening)return;
+    const closed=once(server,'close');
+    server.close();server.closeAllConnections();
+    await closed;
+  };
   try{
+    const browser=info.project.name;
+    context=await playwright[browserName].launchPersistentContext(info.outputPath('profile'),{
+      channel:['chrome','msedge'].includes(browser)?browser:undefined,
+      executablePath:browser==='chromium'?process.env.CHROMIUM:undefined,
+    });
+    const page=await context.newPage();
     await context.addInitScript(()=>{
       window.repairsSent=0;
       const send=ServiceWorker.prototype.postMessage;
@@ -70,14 +83,22 @@ test('two tabs share one verified repair and can reopen offline',async({page,con
     release();
     await Promise.all([ready(page),ready(second)]);
     expect(downloads).toBe(1);
-    await context.setOffline(true);
-    await second.reload();await ready(second);
-    const model=await second.evaluate(async()=>await (await fetch('./model.js')).text());
+    await Promise.all([page.close(),second.close()]);
+    await disconnect();
+    await expect(fetch(origin+'index.html')).rejects.toThrow();
+    // With no origin, WebKit can dispatch navigation to the worker without
+    // its protocol offline switch failing the navigation first.
+    if(browserName!=='webkit')await context.setOffline(true);
+    const reopened=await context.newPage();
+    const response=await reopened.goto(origin+'index.html');
+    expect(response.fromServiceWorker()).toBe(true);
+    await ready(reopened);
+    const model=await reopened.evaluate(async()=>await (await fetch('./model.js')).text());
     expect(model).toBe(assets['model.js']);
+    expect(await reopened.evaluate(()=>fetch('./uncached-probe').then(()=>false,()=>true))).toBe(true);
   }finally{
     release();
-    const closed=once(server,'close');
-    server.close();server.closeAllConnections();
-    await closed;
+    await disconnect();
+    await context?.close();
   }
 });
