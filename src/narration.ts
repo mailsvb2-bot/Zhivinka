@@ -34,15 +34,26 @@ async function loadClip(key:string,signal:AbortSignal){
 }
 
 type State='idle'|'loading'|'playing'|'paused'|'ended'|'error';
+type PlaybackRequest={controller:AbortController;opening?:AudioContext;outputReady:boolean};
 export function narrator(report:(s:State,progress:number)=>void){
   let context:AudioContext|undefined,source:AudioBufferSourceNode|undefined,buffer:AudioBuffer|undefined;
-  let request:AbortController|undefined,offset=0,started=0,tick=0;
+  let request:PlaybackRequest|undefined,offset=0,started=0,tick=0;
   function detach(){
     window.clearInterval(tick);
     if(source){source.onended=null;source.stop();source.disconnect();source=undefined}
   }
+  function cancelOpening(){
+    const current=request;
+    if(!current)return false;
+    request=undefined;
+    current.controller.abort();
+    // Leaving during an unresolved resume must not reuse that device on
+    // the next user gesture. A ready output can still be reused after a fetch.
+    if(!current.outputReady)retireStuckOutput(current.opening,true);
+    return true;
+  }
   function stop(){
-    request?.abort();request=undefined;
+    cancelOpening();
     detach();offset=0;buffer=undefined;
     report('idle',0);
   }
@@ -50,23 +61,19 @@ export function narrator(report:(s:State,progress:number)=>void){
     if(context&&buffer)offset=Math.max(0,Math.min(buffer.duration,context.currentTime-started));
   }
   function pause(){
-    if(request){
-      // A pending resume may resolve after the app goes to the background.
-      request.abort();request=undefined;
-      if(!source){
-        if(buffer)report('paused',offset/buffer.duration);
-        else report('idle',0);
-        return;
-      }
+    if(cancelOpening()&&!source){
+      if(buffer)report('paused',offset/buffer.duration);
+      else report('idle',0);
+      return;
     }
     if(!context||!source||!buffer)return;
     bookmark();
     detach();
     report('paused',offset/buffer.duration);
   }
-  function fail(current:AbortController){
+  function fail(current:PlaybackRequest){
     if(request!==current)return;
-    current.abort();request=undefined;
+    current.controller.abort();request=undefined;
     detach();
     // A playback-device failure does not change the selected story or bookmark.
     report('error',buffer?offset/buffer.duration:0);
@@ -84,25 +91,25 @@ export function narrator(report:(s:State,progress:number)=>void){
       if(context?.state==='running'){pause();return}
       bookmark();detach();
     }
-    const current=request=new AbortController();
-    let opening:AudioContext|undefined,outputReady=false;
+    const current:PlaybackRequest={controller:new AbortController(),outputReady:false};
+    request=current;
     report('loading',buffer?offset/buffer.duration:0);
     // A disconnected audio device can leave resume() pending indefinitely.
     const expiry=window.setTimeout(()=>{
       if(request!==current)return;
-      retireStuckOutput(opening,!outputReady);fail(current);
+      retireStuckOutput(current.opening,!current.outputReady);fail(current);
     },9000);
     try{
       // Unlock synchronously in the original tap, before any fetch.
       // A closed device graph cannot be resumed; the decoded story and offset remain valid.
       if(!context||context.state==='closed')context=new AudioContext();
-      const ctx=opening=context;
+      const ctx=current.opening=context;
       const ready=ctx.resume().then(()=>{
         if(ctx.state!=='running')throw Error('audio output unavailable');
-        outputReady=true;
+        current.outputReady=true;
       });
       const [clips]=await Promise.all([
-        buffer?Promise.resolve([]):Promise.all(keys.map(id=>loadClip(id,current.signal))),ready
+        buffer?Promise.resolve([]):Promise.all(keys.map(id=>loadClip(id,current.controller.signal))),ready
       ]);
       if(request!==current)return;
       if(ctx.state!=='running')throw Error('audio output unavailable');
@@ -167,7 +174,7 @@ export function narrator(report:(s:State,progress:number)=>void){
       };
       tick=window.setInterval(update,200);update();
     }catch{
-      if(request===current){retireStuckOutput(opening,!outputReady);fail(current)}
+      if(request===current){retireStuckOutput(current.opening,!current.outputReady);fail(current)}
     }finally{
       window.clearTimeout(expiry);
       if(request===current)request=undefined;

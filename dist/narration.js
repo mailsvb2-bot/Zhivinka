@@ -48,9 +48,20 @@ export function narrator(report) {
             source = undefined;
         }
     }
-    function stop() {
-        request?.abort();
+    function cancelOpening() {
+        const current = request;
+        if (!current)
+            return false;
         request = undefined;
+        current.controller.abort();
+        // Leaving during an unresolved resume must not reuse that device on
+        // the next user gesture. A ready output can still be reused after a fetch.
+        if (!current.outputReady)
+            retireStuckOutput(current.opening, true);
+        return true;
+    }
+    function stop() {
+        cancelOpening();
         detach();
         offset = 0;
         buffer = undefined;
@@ -61,17 +72,12 @@ export function narrator(report) {
             offset = Math.max(0, Math.min(buffer.duration, context.currentTime - started));
     }
     function pause() {
-        if (request) {
-            // A pending resume may resolve after the app goes to the background.
-            request.abort();
-            request = undefined;
-            if (!source) {
-                if (buffer)
-                    report('paused', offset / buffer.duration);
-                else
-                    report('idle', 0);
-                return;
-            }
+        if (cancelOpening() && !source) {
+            if (buffer)
+                report('paused', offset / buffer.duration);
+            else
+                report('idle', 0);
+            return;
         }
         if (!context || !source || !buffer)
             return;
@@ -82,7 +88,7 @@ export function narrator(report) {
     function fail(current) {
         if (request !== current)
             return;
-        current.abort();
+        current.controller.abort();
         request = undefined;
         detach();
         // A playback-device failure does not change the selected story or bookmark.
@@ -108,14 +114,14 @@ export function narrator(report) {
             bookmark();
             detach();
         }
-        const current = request = new AbortController();
-        let opening, outputReady = false;
+        const current = { controller: new AbortController(), outputReady: false };
+        request = current;
         report('loading', buffer ? offset / buffer.duration : 0);
         // A disconnected audio device can leave resume() pending indefinitely.
         const expiry = window.setTimeout(() => {
             if (request !== current)
                 return;
-            retireStuckOutput(opening, !outputReady);
+            retireStuckOutput(current.opening, !current.outputReady);
             fail(current);
         }, 9000);
         try {
@@ -123,14 +129,14 @@ export function narrator(report) {
             // A closed device graph cannot be resumed; the decoded story and offset remain valid.
             if (!context || context.state === 'closed')
                 context = new AudioContext();
-            const ctx = opening = context;
+            const ctx = current.opening = context;
             const ready = ctx.resume().then(() => {
                 if (ctx.state !== 'running')
                     throw Error('audio output unavailable');
-                outputReady = true;
+                current.outputReady = true;
             });
             const [clips] = await Promise.all([
-                buffer ? Promise.resolve([]) : Promise.all(keys.map(id => loadClip(id, current.signal))), ready
+                buffer ? Promise.resolve([]) : Promise.all(keys.map(id => loadClip(id, current.controller.signal))), ready
             ]);
             if (request !== current)
                 return;
@@ -222,7 +228,7 @@ export function narrator(report) {
         }
         catch {
             if (request === current) {
-                retireStuckOutput(opening, !outputReady);
+                retireStuckOutput(current.opening, !current.outputReady);
                 fail(current);
             }
         }

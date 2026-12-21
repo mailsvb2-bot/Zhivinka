@@ -120,3 +120,39 @@ test('retry replaces a timed-out interrupted audio device without losing the sto
     assert.deepEqual(states.at(-1),['playing',.25]);voice.stop();
   }finally{globalThis.window=windowBefore;globalThis.AudioContext=contextBefore}
 });
+
+test('backgrounding an unresolved resume retires the device without moving the bookmark',async t=>{
+  const starts=[],states=[];
+  let audio,stuck,complete,fetches=0;
+  t.mock.method(globalThis,'fetch',async()=>{
+    fetches++;
+    return new Response(new Uint8Array(160000),{headers:{'Content-Type':'application/octet-stream'}});
+  });
+  const windowBefore=globalThis.window,contextBefore=globalThis.AudioContext;
+  globalThis.window={setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}};
+  globalThis.AudioContext=class {
+    currentTime=0;
+    state='running';
+    destination={};
+    constructor(){audio=this}
+    resume(){
+      return this===stuck?new Promise(resolve=>{complete=resolve}):Promise.resolve();
+    }
+    close(){this.state='closed';return Promise.resolve()}
+    createBuffer(){return {duration:20,copyToChannel(){}}}
+    createBufferSource(){return {connect(){},disconnect(){},stop(){},start(_when,offset){starts.push(offset)}}}
+  };
+  try{
+    const voice=narrator((state,progress)=>states.push([state,progress]));
+    await voice.play(['book-start']);audio.currentTime=5;voice.pause();
+    stuck=audio;const pending=voice.play(['book-start']);
+    assert.deepEqual(states.at(-1),['loading',.25]);voice.pause();
+    assert.deepEqual(states.at(-1),['paused',.25]);
+    assert.equal(stuck.state,'closed');
+    await voice.play(['book-start']);
+    assert.deepEqual(starts,[0,5]);assert.equal(fetches,1);
+    complete();await pending;
+    assert.deepEqual(starts,[0,5]);
+    assert.deepEqual(states.at(-1),['playing',.25]);voice.stop();
+  }finally{globalThis.window=windowBefore;globalThis.AudioContext=contextBefore}
+});

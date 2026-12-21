@@ -747,6 +747,48 @@ test('a stuck unlock on a running output recovers the same offline bookmark',asy
   await expect.poll(position).toBeGreaterThan(before);
 });
 
+test('backgrounding a stuck resume offers one-tap offline recovery at the same bookmark',async({page,context})=>{
+  await page.addInitScript(()=>{
+    window.storyDevices=[];window.storyOffsets=[];
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    AudioContext.prototype.resume=function(){
+      if(!window.storyDevices.includes(this))window.storyDevices.push(this);
+      if(this===window.failedStoryOutput)return new Promise(resolve=>{window.finishStuckResume=resolve});
+      return resume.call(this);
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyOffsets.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  // The shipped self-contained build isolates the audio lifecycle from cache installation.
+  await page.goto('/Zhivinka.html');
+  await ready(page);
+  await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  const position=()=>page.locator('#storyProgress').evaluate(m=>m.value);
+  await expect.poll(position).toBeGreaterThan(.015);
+  await page.getByRole('button',{name:'Пауза'}).tap();
+  const before=await position();
+  await page.evaluate(()=>{window.failedStoryOutput=window.storyDevices[0]});
+  await page.getByRole('button',{name:'Дальше'}).tap();
+  await expect(box).toHaveAttribute('data-state','loading');
+  await page.evaluate(()=>window.dispatchEvent(new Event('zhivinka:background')));
+  await expect(box).toHaveAttribute('data-state','paused');
+  expect(await position()).toBe(before);
+  await page.getByRole('button',{name:'Дальше'}).tap();
+  await expect(box).toHaveAttribute('data-state','playing',{timeout:3000});
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
+  expect((await page.evaluate(()=>window.storyOffsets)).at(-1)).toBeGreaterThan(0);
+  await page.evaluate(()=>window.finishStuckResume());
+  expect(await page.evaluate(()=>window.storyOffsets.length)).toBe(2);
+  await expect.poll(position).toBeGreaterThan(before);
+});
+
 test('a frozen audio clock offers an offline retry from the same story position',async({page,context})=>{
   await page.addInitScript(()=>{
     window.storyDevices=[];window.storyOffsets=[];
