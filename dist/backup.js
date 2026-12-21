@@ -66,24 +66,33 @@ export function transfers(book, refresh) {
     album.addEventListener('close', clear);
     save.onclick = async () => {
         clear();
-        const version = generation;
+        const version = generation, staged = [];
         try {
             const items = await shelf('list'), examples = book.examples();
             if (!items.length && !examples.length)
                 throw Error('empty');
-            const files = Math.max(1, Math.ceil(items.length / perFile));
+            const files = Math.max(1, Math.ceil(items.length / perFile)), ready = [];
             for (let i = 0; i < files; i++) {
                 const text = await packAlbum(items.slice(i * perFile, (i + 1) * perFile), examples);
                 const blob = new Blob([text], { type: 'application/json' });
                 await unpackAlbum(blob);
                 if (version !== generation || !album.open)
                     return;
+                ready.push(blob);
+            }
+            // A family replacing a phone must not be offered only the first
+            // part of a backup before the remaining parts have been checked.
+            const complete = document.createDocumentFragment();
+            ready.forEach((blob, i) => {
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(blob);
+                staged.push(link.href);
                 link.download = 'Zhivinka-album-' + (i + 1) + '.json';
                 link.textContent = files === 1 ? 'Скачать копию' : 'Скачать часть ' + (i + 1) + ' из ' + files;
-                links.append(link);
-            }
+                complete.append(link);
+            });
+            links.replaceChildren(complete);
+            staged.length = 0;
             note.textContent = 'Героев — ' + items.length + ', форм — ' + examples.length + '. Скачайте ' + (files === 1 ? 'файл.' : 'все части.');
         }
         catch (error) {
@@ -91,6 +100,10 @@ export function transfers(book, refresh) {
                 return;
             clear();
             note.textContent = error instanceof Error && error.message === 'empty' ? 'Пока нечего сохранять.' : 'Не удалось подготовить копию.';
+        }
+        finally {
+            for (const url of staged)
+                URL.revokeObjectURL(url);
         }
     };
     choose.onchange = async () => {

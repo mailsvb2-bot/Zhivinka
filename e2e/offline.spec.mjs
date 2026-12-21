@@ -919,3 +919,46 @@ test('a story cut short by its output retries from the same offline bookmark',as
   expect((await page.evaluate(()=>window.storyStarts)).at(-1)).toBeGreaterThan(0);
   await expect.poll(position).toBeGreaterThan(before);
 });
+
+test('multipart album links appear only when all parts are ready and restore all heroes offline',async({page,browser})=>{
+  await page.goto('/dist/');await ready(page);
+  await page.evaluate(async()=>{
+    const {shelf}=await import('/dist/album.js');
+    const heroes=Array.from({length:17},(_,i)=>({width:8,height:8,
+      pixels:new Uint8ClampedArray(8*8*4).fill(255),name:'Герой '+i,role:'friend',style:'walk',
+      toy:false,hat:'',tint:''}));
+    await shelf('import',null,heroes);
+  });
+  await page.locator('#openAlbum').click();
+  await page.locator('#transfer summary').click();
+  await page.evaluate(()=>{
+    const original=crypto.subtle.digest.bind(crypto.subtle);
+    let calls=0;
+    crypto.subtle.digest=async(...args)=>{
+      if(++calls===3){await new Promise(resolve=>{window.releaseSecondPart=resolve;});}
+      return original(...args);
+    };
+  });
+  await page.locator('#backupAlbum').click();
+  await page.waitForFunction(()=>typeof window.releaseSecondPart==='function');
+  const links=page.locator('#backupFiles a');
+  await expect(links).toHaveCount(0);
+  await page.evaluate(()=>window.releaseSecondPart());
+  await expect(links).toHaveCount(2);
+  const copies=await links.evaluateAll(async rows=>Promise.all(rows.map(async a=>(await fetch(a.href)).text())));
+  const other=await browser.newContext({viewport:{width:360,height:740}});
+  try{
+    const app=await other.newPage();
+    await app.goto('/dist/');await ready(app);await other.setOffline(true);
+    app.on('dialog',dialog=>dialog.accept());
+    await app.locator('#openAlbum').click();
+    await app.locator('#transfer summary').click();
+    for(const [index,contents] of copies.entries()){
+      await app.locator('#restoreAlbum').setInputFiles({name:'zhivinka.json',mimeType:'application/json',buffer:Buffer.from(contents)});
+      await expect(app.locator('#transferNote')).toContainText('Добавлено героев — '+(index===0?16:1));
+    }
+    await expect(app.locator('#collection>div')).toHaveCount(17);
+    await app.reload();await ready(app);await app.locator('#openAlbum').click();
+    await expect(app.locator('#collection>div')).toHaveCount(17);
+  }finally{await other.close();}
+});
