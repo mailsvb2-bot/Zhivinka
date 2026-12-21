@@ -71,8 +71,8 @@ export function narrator(report:(s:State,progress:number)=>void){
     // A playback-device failure does not change the selected story or bookmark.
     report('error',buffer?offset/buffer.duration:0);
   }
-  function retireStuckOutput(device:AudioContext|undefined,clockFrozen=false){
-    if(!device||device!==context||device.state==='running'&&!clockFrozen)return;
+  function retireStuckOutput(device:AudioContext|undefined,force=false){
+    if(!device||device!==context||device.state==='running'&&!force)return;
     context=undefined;
     if(device.state!=='closed')void device.close().catch(()=>{});
   }
@@ -120,6 +120,9 @@ export function narrator(report:(s:State,progress:number)=>void){
       }catch(error){
         node.onended=null;
         node.disconnect();
+        // A device can reject new sources while its graph still says
+        // running. Let the next tap open a new graph, retaining the bookmark.
+        retireStuckOutput(ctx,true);
         throw error;
       }
       // Only a started source can be stopped by cleanup or pause.

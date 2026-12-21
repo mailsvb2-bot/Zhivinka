@@ -88,8 +88,8 @@ export function narrator(report) {
         // A playback-device failure does not change the selected story or bookmark.
         report('error', buffer ? offset / buffer.duration : 0);
     }
-    function retireStuckOutput(device, clockFrozen = false) {
-        if (!device || device !== context || device.state === 'running' && !clockFrozen)
+    function retireStuckOutput(device, force = false) {
+        if (!device || device !== context || device.state === 'running' && !force)
             return;
         context = undefined;
         if (device.state !== 'closed')
@@ -156,6 +156,9 @@ export function narrator(report) {
             catch (error) {
                 node.onended = null;
                 node.disconnect();
+                // A device can reject new sources while its graph still says
+                // running. Let the next tap open a new graph, retaining the bookmark.
+                retireStuckOutput(ctx, true);
                 throw error;
             }
             // Only a started source can be stopped by cleanup or pause.
