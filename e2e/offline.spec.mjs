@@ -891,3 +891,31 @@ test('offline retry replaces an audio graph that fails to allocate a source, wit
   expect((await page.evaluate(()=>window.storyStarts)).at(-1)).toBeGreaterThan(0);
   await expect.poll(position).toBeGreaterThan(before);
 });
+
+test('a story cut short by its output retries from the same offline bookmark',async({page,context})=>{
+  await page.addInitScript(()=>{
+    const start=AudioBufferSourceNode.prototype.start;
+    window.storyStarts=[];
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storySource=this;window.storyStarts.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  const position=()=>page.locator('#storyProgress').evaluate(m=>m.value);
+  await expect.poll(position).toBeGreaterThan(.015);
+  const before=await position();
+  await page.evaluate(()=>window.storySource.stop());
+  await expect(box).toHaveAttribute('data-state','error');
+  expect(await position()).toBeGreaterThanOrEqual(before);
+  expect(await position()).toBeLessThan(.5);
+  await page.getByRole('button',{name:'Повторить'}).tap();
+  await expect(box).toHaveAttribute('data-state','playing');
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect((await page.evaluate(()=>window.storyStarts)).at(-1)).toBeGreaterThan(0);
+  await expect.poll(position).toBeGreaterThan(before);
+});

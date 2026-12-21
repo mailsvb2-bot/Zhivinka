@@ -118,14 +118,20 @@ export function narrator(report:(s:State,progress:number)=>void){
         const preparing=ctx.createBufferSource();
         node=preparing;
         preparing.buffer=buffer;
+        if(offset>=buffer.duration)offset=0;
+        const beginsAt=ctx.currentTime,duration=buffer.duration;
+        started=beginsAt-offset;
         preparing.onended=()=>{
           if(preparing!==source)return;
+          // Browsers also emit ended when a source is cut short. The
+          // media clock, not the event alone, confirms the whole story.
+          if(ctx.state==='closed'||ctx.currentTime+128/ctx.sampleRate<started+duration){
+            bookmark();detach();retireStuckOutput(ctx,true);report('error',offset/duration);return;
+          }
           detach();offset=0;report('ended',1);
         };
-        if(offset>=buffer.duration)offset=0;
-        started=ctx.currentTime-offset;
         preparing.connect(ctx.destination);
-        preparing.start(0,offset);
+        preparing.start(beginsAt,offset);
       }catch(error){
         if(node){
           node.onended=null;
