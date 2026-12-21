@@ -42,6 +42,7 @@ function icon(button,name,description){
 }
 $('audio').onclick=()=>{
   withSound=!withSound;
+  $('audio').setAttribute('aria-pressed',String(withSound));
   icon($('audio'),withSound?'sound':'muted',withSound?'Выключить звук':'Включить звук');
   sound([587,784]);
 };

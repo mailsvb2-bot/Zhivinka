@@ -7,6 +7,17 @@ final class OfflineTests: XCTestCase {
         app.launch()
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 25))
+        let stories = web.buttons["Сказки"].firstMatch
+        XCTAssertTrue(stories.waitForExistence(timeout: 35))
+        if !stories.isHittable { web.swipeUp() }
+        stories.tap()
+        let pause = web.buttons["Пауза"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 15))
+        pause.tap()
+        XCTAssertTrue(web.buttons["Дальше"].firstMatch.waitForExistence(timeout: 10))
+        web.buttons["Ещё"].firstMatch.tap()
+        XCTAssertTrue(web.buttons["Пауза"].firstMatch.waitForExistence(timeout: 10))
+        web.buttons["Закрыть"].firstMatch.tap()
         let draw = web.buttons["Нарисовать"].firstMatch
         XCTAssertTrue(draw.waitForExistence(timeout: 35))
         if !draw.isHittable || draw.frame.maxY > web.frame.maxY - 64 { web.swipeUp() }

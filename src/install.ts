@@ -13,7 +13,7 @@ export function offline(){
   const box=element<HTMLDialogElement>('offlineBox'),hint=element('installHint');
   const install=element('install'),retry=element('retryCache');
   const bundled=!!document.querySelector('meta[name=zhivinka-standalone]');
-  let event:InstallEvent|undefined,busy=false,ready=false;
+  let event:InstallEvent|undefined,busy=false,ready=false,recheck=false;
   const installed=()=>matchMedia('(display-mode: standalone)').matches||
     (navigator as Navigator&{standalone?:boolean}).standalone;
   function instructions(){
@@ -73,11 +73,16 @@ export function offline(){
         new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error()),25000)})
       ]);
       if(!worker||!await check(worker,repair))throw Error();
-      status(true,'Игра, картинки и модель проверены. Можно играть без интернета.');
+      if(!recheck)status(true,'Игра, картинки и модель проверены. Можно играть без интернета.');
     }catch{
-      status(false,'Загрузка не завершена. Проверьте интернет и свободное место, затем скачайте игру заново.');
-      retry.hidden=false;
-    }finally{clearTimeout(timer);busy=false}
+      if(!recheck){
+        status(false,'Загрузка не завершена. Проверьте интернет и свободное место, затем скачайте игру заново.');
+        retry.hidden=false;
+      }
+    }finally{
+      clearTimeout(timer);busy=false;
+      if(recheck){recheck=false;void verify()}
+    }
   }
   offline.onclick=()=>{
     box.showModal();
@@ -85,6 +90,12 @@ export function offline(){
     void verify();
   };
   retry.onclick=()=>void verify(true);
-  window.addEventListener('online',()=>{if(!ready)void verify()});
+  // Recheck after a controller change or when internet returns during an
+  // unfinished check. Coalesce both signals without starting a parallel repair.
+  function revalidate(){if(busy)recheck=true;else void verify()}
+  if(!bundled&&window.isSecureContext&&'serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('controllerchange',revalidate);
+  }
+  window.addEventListener('online',()=>{if(!ready)revalidate()});
   void verify();
 }

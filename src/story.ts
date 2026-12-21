@@ -1,70 +1,172 @@
 import {tale} from './senses.js';
-
 import {element} from './dom.js';
 import {assistant} from './connector.js';
+import {books,places,followUp} from './books.js';
+import {treasures,isTreasure,suggestions} from './treasures.js';
+import type {Choice,Treasure} from './treasures.js';
+import {narrator} from './narration.js';
 import type {Role,Cutout} from './types.js';
 const $=element;
-const threads:Record<Role,string>={
-  sunny:'Солнце высушило на листе крошечную лужу. Под ней оказалась карта! На карте крестиком отмечена поляна. На чём туда поедем?',
-  storm:'Дождик застучал по листу. Раз, два, три! Из каждой капли вырос цветок. Где бы друзьям укрыться от дождя?',
-  cat:'Котёнок размотал клубок. Нитка тянется за окно, прямо к луне. Куда нас приведёт серебряная дорожка?',
-  rabbit:'Зайчик прыгнул в сугроб и нашёл там дверь. За ней пахнет свежей морковкой. Кто живёт в снежном доме?',
-  bear:'Мишка нашёл в кармане маленькую ложку. Оказалось, она умеет размешивать облака. Какую фигуру сделаем из облака?',
-  house:'В окошке вспыхнула звёздочка. А за дверью кто-то тихо шепчет «Я тоже хочу играть». Кто же там?',
-  fish:'Рыбка вильнула хвостиком и нарисовала на воде круг. Из круга вышла радуга прямо к облакам. Как на неё забраться?',
-  balloon:'Шарик поднялся выше облаков. На самом пушистом из них спал великан. Чем угостим его, когда он проснётся?',
-  car:'Машина примчалась на поляну. Под листочком дрожит крохотный жучок. Как бы его согреть?',
-  food:'Угощение пахло так вкусно, что все собрались за большим столом. Остался один свободный стул. Кто на нём будет сидеть?',
-  star:'Звёздочка подмигнула с неба и спустила серебряную лесенку. На какой планете побываем?',
-  heart:'Сердечко оказалось письмом. Внутри приглашение на чаепитие. Кто придёт в гости?',
-  tree:'В ветвях дерева зазвонил маленький колокольчик. Кто это зовёт нас поиграть?',
-  flower:'На цветке открылась школа бабочек. Что нарисует самая маленькая ученица?',
-  plane:'Самолётик привёз посылку с соседнего облака. Что лежит в коробке?',
-  butterfly:'Бабочка нашла ручеёк с разноцветной водой. Как перебраться на другой берег?',
-  friend:'У друзей теперь целая команда! В траве они нашли серебряный ключик. Что откроется этим ключом?'
-};
-export function continuation(role:Role,name?:string){
-  return threads[role]+' «У меня есть идея!» — говорит '+(name||'Крошка')+'. Нарисуй, что будет дальше.';
-}
-export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout[]},draw:()=>Promise<boolean>){
+export const continuation=followUp;
+type Book=typeof books[number];
+type Story={choice?:Choice;title:string;text:string;clips:string[];illustration:string;personal?:string};
+export function storybook(actor:()=>Cutout,scene:()=>{world?:string;items:Cutout[]}|null,draw:()=>Promise<boolean>,enter:(book:Book,play?:boolean)=>void){
   const box=$<HTMLDialogElement>('storyBox'),back=$('storyReturn'),line=$('storyText');
-  let page=0,waiting=false,last:Role|undefined;
-  const closeAssistant=assistant(()=>({world:scene().world||'plain',role:last||actor().role||'friend'}),text=>{
-    window.speechSynthesis?.cancel();
-    line.textContent=text;show();
-  });
-  function show(){
-    window.speechSynthesis?.cancel();
+  const read=$('readStory'),hint=$('readHint'),cover=$<HTMLImageElement>('storyArt');
+  const meter=$<HTMLProgressElement>('storyProgress'),shelf=$('books');
+  let page=0,waiting=false,last:Role|undefined,book:Book|undefined,current:Story|undefined;
+  let speaking:SpeechSynthesisUtterance|undefined,watch=0;
+  const labels={idle:'Слушать',loading:'Готовлю…',playing:'Пауза',paused:'Дальше',ended:'Сначала',error:'Повторить'};
+  function report(state:keyof typeof labels,progress:number){
+    meter.value=progress;
+    if(box.dataset.state===state)return;
+    box.dataset.state=state;
+    read.querySelector('span')!.textContent=labels[state];
+    read.querySelector('use')!.setAttribute('href',state==='playing'?'#pause':'#play');
+    hint.textContent=state==='error'?'Нажми «Повторить». Если тишина, проверь громкость и загрузку сказок.':'';
+  }
+  const voice=narrator(report);
+  function stop(){
+    window.clearTimeout(watch);
+    if(speaking){speaking=undefined;window.speechSynthesis?.cancel()}
+    voice.stop();
+  }
+  function listen(){
+    if(!current)return;
+    const entry=current;
+    if(speaking){stop();return}
+    if(entry.clips.length){
+      void voice.play(entry.clips);
+      return;
+    }
+    // Only adult-approved free-form text is not part of the recorded book.
+    const synth=window.speechSynthesis;
+    const local=synth?.getVoices().find(v=>v.localService&&/^ru\b/i.test(v.lang));
+    function noReader(){
+      stop();hint.textContent='Эту новую историю можно прочесть вместе. Нажми «Ещё» для сказки с голосом.';
+    }
+    if(!local){noReader();return}
+    try{
+      const message=speaking=new SpeechSynthesisUtterance(entry.text);
+      message.voice=local;message.lang=local.lang;message.rate=.94;
+      message.onstart=()=>{if(speaking===message){clearTimeout(watch);report('playing',0);read.querySelector('span')!.textContent='Стоп'}};
+      message.onend=()=>{if(speaking===message){stop();report('ended',1)}};
+      message.onerror=()=>{if(speaking===message)noReader()};
+      watch=window.setTimeout(()=>{if(speaking===message)noReader()},3500);
+      synth.speak(message);
+    }catch{noReader()}
+  }
+  function propPage(key:Treasure):Story{
+    const [title,,,text]=treasures[key];
+    return {title:key==='chest'?'Сундук открылся!':title,choice:key,text,clips:['prop-'+key],illustration:'star'};
+  }
+  function show(entry:Story,play=true){
+    stop();current=entry;
+    back.hidden=true;
+    $('storyTitle').textContent=entry.title;
+    line.textContent=entry.text;
+    $('storyCastBox').hidden=!entry.personal;
+    $<HTMLDetailsElement>('storyCastBox').open=false;
+    $('storyCast').hidden=!entry.personal;
+    $('storyCast').textContent=entry.personal||'';
+    const name=entry.illustration;
+    cover.src='art/'+name+'.webp';
+    const art=$('propArt'),paths=$('paths'),choice=entry.choice;
+    const prop=choice&&isTreasure(choice)?choice:null;
+    cover.hidden=!!prop;art.hidden=!prop;art.dataset.open=String(prop==='chest');
+    art.textContent=prop==='chest'?'✨ 🪙 ✨':prop?treasures[prop][1]:'';
+    $('playStory').hidden=!book;
+    const options=choice?suggestions[choice]:undefined;
+    paths.replaceChildren();paths.hidden=!options?.length;
+    for(const key of options||[]){
+      const button=document.createElement('button'),icon=document.createElement('span');
+      icon.textContent=treasures[key][1];icon.setAttribute('aria-hidden','true');
+      button.append(icon,key==='chest'?'Сундук':treasures[key][0]);button.dataset.prop=key;
+      button.onclick=()=>{last=treasures[key][2];show(propPage(key))};
+      paths.append(button);
+    }
+    shelf.hidden=!book;
+    for(const button of shelf.children)button.setAttribute('aria-pressed',String(button===shelf.children[books.findIndex(b=>b===book)]));
     if(!box.open)box.showModal();
     box.scrollTop=0;
+    if(play&&$('audio').getAttribute('aria-pressed')!=='false')listen();
   }
-  $('story').onclick=$('nextStory').onclick=()=>{
-    const s=actor();
-    waiting=false;back.hidden=true;
-    line.textContent=tale(s.name,scene().world,scene().items.find(h=>h!==s&&h.name&&h.name!==s.name)?.name,page++);
-    show();
+  const closeAssistant=assistant(()=>({world:scene()?.world||'plain',role:last||(scene()?actor().role:undefined)||'friend'}),text=>{
+    show({title:'Наша история',text,clips:[],illustration:'heart'},false);
+  });
+  const aiAvailable=!$('askAI').hidden;
+  $('askAI').addEventListener('click',stop);
+  function openBook(next:Book){
+    book=next;waiting=false;
+    $('askAI').hidden=true;
+    show({title:next.title,text:next.text,clips:['book-'+next.id],illustration:next.id});
+  }
+  for(const entry of books){
+    const button=document.createElement('button'),img=new Image();
+    const name=entry.id;
+    img.src='art/'+name+'.webp';img.alt='';
+    button.dataset.book=name;button.title=entry.title;button.setAttribute('aria-label',entry.title);
+    button.append(img);button.onclick=()=>openBook(entry);shelf.append(button);
+  }
+  function inScene(){
+    const d=scene();if(!d)return;
+    book=undefined;waiting=false;$('askAI').hidden=!aiAvailable;
+    const s=actor(),friend=d.items.find(h=>h!==s&&h.name&&h.name!==s.name)?.name;
+    const n=page++%3,world=d.world&&Object.hasOwn(places,d.world)?d.world:'plain';
+    show({title:['Волшебный карандаш','Утро в кармане','Дом для звезды'][n],
+      text:tale(undefined,world,undefined,n),clips:['start-'+world+'-'+n,'end-'+n],
+      personal:s.name||friend?tale(s.name,world,friend,n):undefined,illustration:['plane','sun','star'][n]});
+  }
+  $('playStory').onclick=()=>{
+    if(!book)return;
+    const saved=book;
+    stop();box.close();enter(saved,true);
   };
-  back.onclick=show;
+  $('homeStory').onclick=()=>openBook(books[0]);
+  $('story').onclick=inScene;
+  $('nextStory').onclick=()=>book?openBook(books[(books.indexOf(book)+1)%books.length]):inScene();
+  read.onclick=listen;
+  back.onclick=()=>{if(current)show(current)};
   $('drawStory').onclick=async()=>{
-    box.close();$<HTMLSelectElement>('role').value='auto';
-    waiting=true;back.hidden=true;
+    if(!current)return;
+    const saved=current;
+    stop();box.close();
+    if(book){
+      enter(book);
+      book=undefined;current=saved;$('askAI').hidden=!aiAvailable;
+    }
+    $<HTMLSelectElement>('role').value='auto';
+    waiting=true;back.hidden=true;back.textContent='Как дальше? ✦';
     const completed=await draw();
-    if(!completed&&waiting){waiting=false;show()}
+    if(!completed&&waiting){waiting=false;show(saved,false)}
   };
-  $('readStory').onclick=()=>{
-    const s=window.speechSynthesis,v=s?.getVoices().find(v=>v.localService&&/^ru/i.test(v.lang));
-    if(!v){$('readHint').textContent='На устройстве нет локального русского голоса.';return}
-    const msg=new SpeechSynthesisUtterance(line.textContent||'');msg.voice=v;msg.lang=v.lang;msg.rate=.93;msg.pitch=1.15;
-    s.cancel();s.speak(msg);
-  };
-  box.onclose=()=>{window.speechSynthesis?.cancel();$('readHint').textContent=''};
+  box.onclose=()=>{if(!box.open)stop()};
+  function background(){
+    closeAssistant();
+    if(speaking)stop();else voice.pause();
+  }
+  window.addEventListener('pagehide',event=>{
+    // A cached page keeps its story and bookmark. Restoration is silent
+    // until the listener explicitly resumes, just like foreground return.
+    if(event.persisted)background();else{closeAssistant();stop()}
+  });
+  window.addEventListener('zhivinka:background',background);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)background()});
   return {
-    placed(role:Role){
+    get suggested(){return waiting&&current?.choice?suggestions[current.choice]:undefined},
+    placed(role:Role,choice:Choice=role){
       last=role;
       if(!waiting)return;
-      waiting=false;line.textContent=continuation(role,actor().name);back.hidden=false;
+      waiting=false;
+      back.textContent=choice==='chest'?'🗝️ Открыть сундук':'Как дальше? ✦';
+      current=isTreasure(choice)?propPage(choice):{choice,title:'Что было дальше?',text:continuation(role),clips:['draw-'+role],
+        personal:actor().name?continuation(role,actor().name):undefined,illustration:'star'};
+      back.hidden=false;
     },
     cancel(){if(waiting){waiting=false;back.hidden=false}},
-    reset(){closeAssistant();last=undefined;page=0;waiting=false;back.hidden=true;line.textContent='';if(box.open)box.close()}
+    reset(){
+      stop();closeAssistant();last=undefined;page=0;waiting=false;current=book=undefined;
+      back.hidden=true;line.textContent='';$('storyCast').textContent='';if(box.open)box.close();
+    }
   };
 }

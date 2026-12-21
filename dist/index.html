@@ -66,12 +66,17 @@
 <div class="tape left"></div><div class="tape right"></div>
 <canvas id="example" width="1360" height="748" role="button" tabindex="0" aria-label="Поиграть с котёнком"></canvas>
 <button class="tryTable" id="sampleAR"><svg><use href="#play"/></svg>Пример AR</button>
+<button id="tour" aria-label="Подскажи, как играть"><svg><use href="#sound"/></svg>Подскажи</button>
 <button class="round pause" id="demoPause" aria-label="Остановить пример"><svg><use href="#pause"/></svg></button>
 </div>
 </div>
 <nav id="dots" aria-label="Примеры оживших рисунков">
 <button aria-label="Котёнок" aria-pressed="true"></button><button aria-label="Динозаврик" aria-pressed="false"></button><button aria-label="Ракета" aria-pressed="false"></button>
 </nav>
+<div class="discover">
+<button id="homeStory" aria-label="Сказки"><svg aria-hidden="true" viewBox="0 0 58 54"><path fill="#985335" d="M3 16Q17 12 29 20Q42 12 55 16V47Q42 43 29 51Q16 43 3 47Z"/><path fill="#fffdf3" d="M6 12Q18 10 29 18Q41 10 52 12V42Q40 41 29 47Q18 41 6 42Z"/><path d="M29 19V46M11 24L21 26M11 31L21 33M37 26L47 24M37 33L47 31"/><path fill="#ffd447" d="M29 1L32 7 39 8 34 13 35 20 29 17 23 20 24 13 19 8 26 7Z"/></svg>Сказки</button>
+<button id="homeWorlds" aria-label="Миры"><svg aria-hidden="true" viewBox="0 0 58 54"><circle cx="29" cy="27" r="19" fill="#70dfe4"/><path fill="#8bbafc" d="M12 19Q20 21 24 16T42 14Q33 18 35 23T10 29Z"/><path fill="#fcda6d" d="M10 28C-10 45 38 25 46 18C65 13 53 24 33 33C11 43 -5 43 10 28Z"/><path fill="#fff3ac" d="M47 2L49 7 54 9 49 11 47 16 45 11 40 9 45 7ZM9 5L10 9 14 10 10 11 9 15 8 11 4 10 8 9Z"/></svg>Миры</button>
+</div>
 <div class="actions">
 <button class="primary big" id="open"><svg><use href="#camera"/></svg>Оживить на столе</button>
 <button class="big choose"><svg><use href="#photo"/></svg>Выбрать фото</button>
@@ -114,12 +119,15 @@
 <button id="install" class="big primary" hidden>Установить Живинку</button>
 <p id="installHint"></p>
 <button id="retryCache" hidden>Скачать заново</button>
-<p>Камера, рисование, игры, альбом, подсказки и сказки работают на устройстве. Для озвучки нужен установленный русский голос.</p>
+<p>Камера, рисование, игры, альбом, подсказки и сказки работают на устройстве. Все встроенные сказки уже с голосом. Языковые пакеты и микрофон для них не нужны.</p>
 <small>Модель обучена в том числе на переработанных рисунках Quick, Draw! Dataset от Google, Inc. · CC BY 4.0<br>github.com/googlecreativelab/quickdraw-dataset<br>creativecommons.org/licenses/by/4.0/</small>
 </dialog>
 <dialog id="helpBox">
 <button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
 <h2>Как оживить рисунок?</h2>
+<details id="familyReport"><summary>Для взрослых · Результаты игр</summary>
+<p>Очки / завершённые раунды по игре. Только на этом устройстве, без имён, времени и снимков.</p>
+<p id="familyScores"></p><button id="countGames">Считать на устройстве</button></details>
 <ol>
 <li><strong>Нарисуй героев</strong>Возьми белый лист и яркие карандаши. Оставь просветы между рисунками, чтобы они двигались по отдельности.</li>
 <li><strong>Покажи его камере</strong>Помести рисунки в кадр и подержи телефон ровно. Когда герои оживут, можно направить камеру в другую сторону.</li>
@@ -157,14 +165,24 @@
 <button id="again" class="round" aria-label="Снять заново" title="Снять заново"><svg><use href="#crop"/></svg><span>Заново</span></button>
 <button id="walkPause" class="round" aria-label="Пауза" title="Пауза"><svg><use href="#pause"/></svg><span>Пауза</span></button>
 <button id="picture" class="round" aria-label="Снимок" title="Сфотографировать героев"><svg><use href="#camera"/></svg><span>Снимок</span></button>
+<button id="hintVoice" class="round" aria-label="Слушать задание"><svg><use href="#sound"/></svg><span>Задание</span></button>
 <button id="replay" class="round" aria-label="Повторить выход с листа" title="Повторить выход с листа"><svg><use href="#retry"/></svg><span>Повтор</span></button>
 </div>
 </dialog>
 <dialog id="hub" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
 <h2>Моя игра</h2>
 <nav id="tabs"><button data-page="games">Игры</button><button data-page="places">Миры</button><button data-page="friends">Герои</button><button data-page="magic">Магия</button></nav>
-<section id="games"><div id="quests" class="tiles"></div></section>
-<section id="places" hidden><div id="worlds" class="tiles"></div></section>
+<section id="games"><details id="adventure">
+<summary>🏆 Собрать приключение</summary>
+<div class="pair"><button id="lessonPlan">🔢 Учимся</button><button id="familyPlan">🐱🐰 Вдвоём</button></div>
+<label>1 <select id="stageOne"></select></label><label>2 <select id="stageTwo"></select></label><label>3 <select id="stageThree"></select></label>
+<label>Целей в игре <select id="roundSize"><option>3</option><option>5</option><option>10</option></select></label>
+<label>🐱🐰 Играем по очереди <input id="twoPlayers" type="checkbox"></label>
+<p>Выбери три игры. Если играете вдвоём, передавайте телефон после каждого очка. Сначала ход котёнка.</p>
+<button id="startAdventure" class="big primary">Поехали!</button></details><div id="quests" class="tiles"></div></section>
+<section id="places" hidden><div id="worlds" class="tiles"></div>
+<button id="drawWorld" class="big"><svg><use href="#pen"/></svg>Нарисовать свой фон</button>
+<button id="clearWorld" hidden>Убрать мой фон</button></section>
 <section id="friends" hidden>
 <div id="castList"></div>
 <label>Имя <input id="nickname" autocomplete="off" maxlength="18" placeholder="Как зовут героя?"></label>
@@ -207,13 +225,30 @@
 <label id="learnChoice"><input type="checkbox" id="learnShape">Запомнить форму на этом устройстве</label>
 <button class="big primary" id="acceptGuess"></button>
 </dialog>
-<dialog id="album" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Мой альбом</h2><p id="albumNote"></p><div id="collection"></div></dialog>
+<dialog id="album" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Мой альбом</h2><p id="albumNote"></p><div id="collection"></div>
+<details id="transfer"><summary>Для взрослых · Перенести альбом</summary>
+<p>Копия содержит героев, их имена и запомненные формы. Храните её у себя. Для переноса откройте файл на другом устройстве.</p>
+<div class="pair"><button id="backupAlbum">Создать копию</button><label class="fileButton">Открыть копию<input id="restoreAlbum" type="file" accept="application/json" multiple></label></div>
+<p id="transferNote" role="status"></p><div id="backupFiles"></div></details></dialog>
 <dialog id="sketch" class="panel"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Мой рисунок</h2><p id="penHelp"></p>
 <canvas id="pad" role="img" width="600" height="600" aria-label="Поле для рисования"></canvas>
 <div id="swatches"></div>
 <div class="pair"><button id="undoPen">Отменить штрих</button><button id="clearPen">Очистить</button></div>
 <button id="finishPen" class="big primary">Оживить!</button></dialog>
-<dialog id="storyBox"><button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button><h2>Сказка на ночь</h2><p id="storyText"></p><button class="primary" id="readStory">Прочитать вслух</button><button id="nextStory">Ещё сказку</button><button class="big" id="drawStory">Дорисовать в сказку</button><button class="big" id="askAI" hidden>Сочинить с ИИ · для взрослых</button><p id="readHint"></p></dialog>
+<dialog id="storyBox" aria-labelledby="storyTitle">
+<button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+<div class="storySky"><img id="storyArt" alt=""><span id="propArt" aria-hidden="true" hidden></span><i>✦</i><i>✦</i><i>✧</i></div>
+<h2 id="storyTitle"></h2>
+<div id="books" role="group" aria-label="Выбери сказку"></div>
+<div class="reader"><button class="primary" id="readStory"><svg aria-hidden="true"><use href="#play"/></svg><span>Слушать</span></button>
+<button id="nextStory">Ещё<svg aria-hidden="true" viewBox="0 0 26 26"><path d="M4 13H21M14 5L22 13 14 21"/></svg></button></div>
+<progress id="storyProgress" max="1" value="0" aria-label="Сколько прослушано"></progress>
+<p id="readHint" role="status"></p>
+<button class="big" id="playStory"><svg><use href="#play"/></svg>Играть с героем</button>
+<div id="paths" role="group" aria-label="Что будет дальше?" hidden></div><p id="storyText"></p>
+<details id="storyCastBox"><summary>С именами моих героев</summary><p id="storyCast" hidden></p></details>
+<button class="big" id="drawStory"><svg><use href="#pen"/></svg>Дорисовать в сказку</button>
+<button class="big" id="askAI" hidden>Сочинить с ИИ · для взрослых</button></dialog>
 <dialog id="assistantBox" class="panel" aria-labelledby="aiTitle">
 <button class="round corner" data-dismiss aria-label="Закрыть"><svg><use href="#close"/></svg></button>
 <h2 id="aiTitle">Для взрослых</h2>

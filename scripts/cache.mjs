@@ -5,7 +5,7 @@ const names=readdirSync('dist',{recursive:true,withFileTypes:true})
   .filter(e=>e.isFile()).map(e=>e.parentPath.replaceAll('\\','/').replace(/^dist\/?/,'')+'/'+e.name)
   .map(s=>s.replace(/^\//,''))
   .filter(s=>!['sw.js','phone.html','camera-test.html','fixture.js'].includes(s)
-    && /^(?:[\w-]+\.(?:js|png|svg|html|css|webmanifest)|art\/[\w-]+\.webp|fonts\/(?:nunito\.woff|OFL\.txt))$/.test(s)).sort();
+    && /^(?:[\w-]+\.(?:js|png|svg|html|css|webmanifest)|art\/[\w-]+\.webp|voice\/[\w-]+\.ima|fonts\/(?:nunito\.woff|OFL\.txt))$/.test(s)).sort();
 const entries=JSON.stringify(Object.fromEntries(names.map(name=>[name,sha(readFileSync('dist/'+name))])),null,2);
 const worker=readFileSync('scripts/worker.js','utf8');
 const version=sha(worker+entries);

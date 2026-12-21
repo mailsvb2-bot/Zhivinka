@@ -122,7 +122,7 @@ final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                   suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let formats = ["image/jpeg":"jpg", "image/png":"png", "image/gif":"gif",
-                       "video/mp4":"mp4", "video/webm":"webm"]
+                       "video/mp4":"mp4", "video/webm":"webm", "application/json":"json"]
         guard let ext = formats[response.mimeType ?? ""], response.expectedContentLength <= 64*1024*1024 else {
             completionHandler(nil)
             return
