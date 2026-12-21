@@ -58,7 +58,11 @@ export function narrator(report:(s:State,progress:number)=>void){
     report('idle',0);
   }
   function bookmark(){
-    if(context&&buffer)offset=Math.max(0,Math.min(buffer.duration,context.currentTime-started));
+    if(!context||!buffer)return;
+    const position=context.currentTime-started;
+    // An output clock can reset during a device change or on close. A
+    // previously observed position belongs to the story, not that graph.
+    if(Number.isFinite(position))offset=Math.max(offset,Math.min(buffer.duration,position));
   }
   function pause(){
     if(cancelOpening()&&!source){
@@ -163,6 +167,10 @@ export function narrator(report:(s:State,progress:number)=>void){
           bookmark();detach();retireStuckOutput(ctx);report('error',offset/duration);return;
         }
         const audioTime=ctx.currentTime,wallTime=performance.now(),elapsed=wallTime-previousPoll;
+        if(!Number.isFinite(audioTime)||audioTime<previousAudio){
+          // Do not wait for a reset clock to catch up with the old graph.
+          detach();retireStuckOutput(ctx,true);report('error',offset/duration);return;
+        }
         // A foreground output can stay nominally running while its media clock
         // stops. Count consecutive observations, not time when JS was suspended.
         stationaryFor=audioTime>previousAudio||elapsed>1000||globalThis.document?.hidden?0:stationaryFor+elapsed;
@@ -170,7 +178,7 @@ export function narrator(report:(s:State,progress:number)=>void){
         if(stationaryFor>=2000){
           bookmark();detach();retireStuckOutput(ctx,true);report('error',offset/duration);return;
         }
-        report('playing',Math.min(1,(audioTime-started)/duration));
+        bookmark();report('playing',offset/duration);
       };
       tick=window.setInterval(update,200);update();
     }catch{

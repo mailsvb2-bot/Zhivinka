@@ -962,6 +962,42 @@ test('a story cut short by its output retries from the same offline bookmark',as
   await expect.poll(position).toBeGreaterThan(before);
 });
 
+test('a reset output clock can retry the same story offline without losing its place',async({page,context})=>{
+  await page.addInitScript(()=>{
+    const clock=Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'currentTime');
+    const resume=AudioContext.prototype.resume,start=AudioBufferSourceNode.prototype.start;
+    window.storyDevices=[];window.storyStarts=[];
+    Object.defineProperty(BaseAudioContext.prototype,'currentTime',{...clock,get(){
+      return this===window.resetStoryOutput?0:clock.get.call(this);
+    }});
+    AudioContext.prototype.resume=function(){
+      if(!window.storyDevices.includes(this))window.storyDevices.push(this);
+      return resume.call(this);
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyStarts.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  const position=()=>page.locator('#storyProgress').evaluate(m=>m.value);
+  await expect.poll(position).toBeGreaterThan(.015);
+  const before=await position();
+  await page.evaluate(()=>{window.resetStoryOutput=window.storyDevices[0]});
+  await expect(box).toHaveAttribute('data-state','error');
+  expect(await position()).toBeGreaterThanOrEqual(before);
+  await page.getByRole('button',{name:'Повторить'}).tap();
+  await expect(box).toHaveAttribute('data-state','playing');
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
+  expect((await page.evaluate(()=>window.storyStarts)).at(-1)).toBeGreaterThan(0);
+  await expect.poll(position).toBeGreaterThan(before);
+});
+
 test('multipart album links appear only when all parts are ready and restore all heroes offline',async({page,browser})=>{
   await page.goto('/dist/');await ready(page);
   await page.evaluate(async()=>{
