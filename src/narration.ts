@@ -106,27 +106,33 @@ export function narrator(report:(s:State,progress:number)=>void){
       ]);
       if(request!==current)return;
       if(ctx.state!=='running')throw Error('audio output unavailable');
-      if(!buffer){
-        buffer=ctx.createBuffer(1,clips.reduce((n,clip)=>n+clip.length,0),16000);
-        let cursor=0;
-        for(const clip of clips){buffer.copyToChannel(clip,0,cursor);cursor+=clip.length}
-      }
-      const node=ctx.createBufferSource();
-      node.buffer=buffer;
-      node.onended=()=>{
-        if(node!==source)return;
-        detach();offset=0;report('ended',1);
-      };
-      if(offset>=buffer.duration)offset=0;
-      started=ctx.currentTime-offset;
+      let node:AudioBufferSourceNode|undefined;
       try{
-        node.connect(ctx.destination);
-        node.start(0,offset);
+        if(!buffer){
+          const decoded=ctx.createBuffer(1,clips.reduce((n,clip)=>n+clip.length,0),16000);
+          let cursor=0;
+          for(const clip of clips){decoded.copyToChannel(clip,0,cursor);cursor+=clip.length}
+          // Failed allocation/copy never keeps a partial story for Retry.
+          buffer=decoded;
+        }
+        const preparing=ctx.createBufferSource();
+        node=preparing;
+        preparing.buffer=buffer;
+        preparing.onended=()=>{
+          if(preparing!==source)return;
+          detach();offset=0;report('ended',1);
+        };
+        if(offset>=buffer.duration)offset=0;
+        started=ctx.currentTime-offset;
+        preparing.connect(ctx.destination);
+        preparing.start(0,offset);
       }catch(error){
-        node.onended=null;
-        node.disconnect();
-        // A device can reject new sources while its graph still says
-        // running. Let the next tap open a new graph, retaining the bookmark.
+        if(node){
+          node.onended=null;
+          node.disconnect();
+        }
+        // A graph that reports running can still fail before it creates
+        // a source. Retry with a fresh graph and the same complete story.
         retireStuckOutput(ctx,true);
         throw error;
       }

@@ -853,3 +853,41 @@ test('regaining internet during a failed offline check retries without an extra 
   await expect(page.locator('#offlineLabel')).toHaveText('Готово без интернета',{timeout:5000});
   await expect(page.locator('#retryCache')).toBeHidden();
 });
+
+test('offline retry replaces an audio graph that fails to allocate a source, without losing the bookmark',async({page,context})=>{
+  await page.addInitScript(()=>{
+    window.storyDevices=[];window.storyStarts=[];
+    const create=AudioContext.prototype.createBufferSource,start=AudioBufferSourceNode.prototype.start;
+    AudioContext.prototype.createBufferSource=function(){
+      if(!window.storyDevices.includes(this))window.storyDevices.push(this);
+      if(this===window.failedStoryOutput)throw new DOMException('unavailable audio output','InvalidStateError');
+      return create.call(this);
+    };
+    AudioBufferSourceNode.prototype.start=function(...args){
+      window.storyStarts.push(args[1]||0);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto('/dist/');await ready(page);await context.setOffline(true);
+  await page.locator('#homeStory').tap();
+  const box=page.locator('#storyBox');
+  await expect(box).toHaveAttribute('data-state','playing');
+  const title=await page.locator('#storyTitle').textContent();
+  const position=()=>page.locator('#storyProgress').evaluate(m=>m.value);
+  await expect.poll(position).toBeGreaterThan(.015);
+  await page.getByRole('button',{name:'Пауза'}).tap();
+  const before=await position();
+  expect(await page.evaluate(()=>{
+    window.failedStoryOutput=window.storyDevices[0];return window.failedStoryOutput.state;
+  })).toBe('running');
+  await page.getByRole('button',{name:'Дальше'}).tap();
+  await expect(box).toHaveAttribute('data-state','error');
+  expect(await position()).toBe(before);
+  expect(await page.evaluate(()=>window.storyStarts)).toHaveLength(1);
+  await page.getByRole('button',{name:'Повторить'}).tap();
+  await expect(box).toHaveAttribute('data-state','playing',{timeout:3000});
+  await expect(page.locator('#storyTitle')).toHaveText(title);
+  expect(await page.evaluate(()=>window.storyDevices.length)).toBe(2);
+  expect((await page.evaluate(()=>window.storyStarts)).at(-1)).toBeGreaterThan(0);
+  await expect.poll(position).toBeGreaterThan(before);
+});
