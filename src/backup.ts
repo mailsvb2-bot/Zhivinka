@@ -93,17 +93,29 @@ export function transfers(book:Memory,refresh:()=>Promise<void>){
     }finally{for(const url of staged)URL.revokeObjectURL(url)}
   };
   choose.onchange=async()=>{
-    const file=choose.files?.[0];choose.value='';
-    if(!file)return;
+    const files=Array.from(choose.files??[]);choose.value='';
+    if(!files.length)return;
     clear();const version=generation;
     try{
-      const {items,examples}=await unpackAlbum(file);
-      if(version!==generation||!album.open)return;
+      // Check every selected part before creating any album entry.
+      // Bound the selection independently of the size limit for each file.
+      if(files.length>16||files.reduce((size,file)=>size+file.size,0)>4*limit){
+        note.textContent='Выберите меньше частей за один раз. Альбом не изменён.';return;
+      }
+      const items:Hero[]=[],uniqueExamples=new Map<string,ReturnType<typeof checkExamples>[number]>();
+      for(const file of files){
+        const part=await unpackAlbum(file);
+        if(version!==generation||!album.open)return;
+        items.push(...part.items);
+        for(const example of part.examples)uniqueExamples.set(JSON.stringify(example),example);
+      }
+      const examples=[...uniqueExamples.values()];
       if(!confirm('Добавить героев ('+items.length+') и примеры форм ('+examples.length+') из копии? Старые останутся.'))return;
-      // All heroes commit together. Optional shape examples are merged only
-      // after that transaction succeeds, without evicting existing examples.
+      // Use one album transaction for all selected parts. Optional shapes
+      // retain their own storage and capacity rules after the album commits.
       const added=await shelf('import',null,items);
-      const restored=book.merge(examples);
+      let restored=true;
+      for(let i=0;i<examples.length;i+=32)if(!book.merge(examples.slice(i,i+32)))restored=false;
       if(!album.open||version!==generation)return;
       await refresh();
       if(version===generation)note.textContent='Добавлено героев — '+added.length+'. '+

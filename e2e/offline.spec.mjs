@@ -953,10 +953,16 @@ test('multipart album links appear only when all parts are ready and restore all
     app.on('dialog',dialog=>dialog.accept());
     await app.locator('#openAlbum').click();
     await app.locator('#transfer summary').click();
-    for(const [index,contents] of copies.entries()){
-      await app.locator('#restoreAlbum').setInputFiles({name:'zhivinka.json',mimeType:'application/json',buffer:Buffer.from(contents)});
-      await expect(app.locator('#transferNote')).toContainText('Добавлено героев — '+(index===0?16:1));
-    }
+    const file=(contents,index)=>({name:'Zhivinka-album-'+(index+1)+'.json',mimeType:'application/json',buffer:Buffer.from(contents)});
+    const input=app.locator('#restoreAlbum');
+    expect(await input.getAttribute('multiple')).not.toBeNull();
+    await input.setInputFiles([file(copies[0],0),file('{"damaged":true}',1)]);
+    await expect(app.locator('#transferNote')).toContainText('Копия не загружена');
+    await expect(app.locator('#collection>div')).toHaveCount(0);
+    await input.setInputFiles(copies.map(file));
+    await expect(app.locator('#transferNote')).toContainText('Добавлено героев — 17');
+    await input.setInputFiles(copies.map(file));
+    await expect(app.locator('#transferNote')).toContainText('Добавлено героев — 0');
     await expect(app.locator('#collection>div')).toHaveCount(17);
     await app.reload();await ready(app);await app.locator('#openAlbum').click();
     await expect(app.locator('#collection>div')).toHaveCount(17);
